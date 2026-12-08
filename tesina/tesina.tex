@@ -1,0 +1,694 @@
+\documentclass[12pt,a4paper]{report}
+%
+% Basato sul template di Luca Grilli
+% https://en.wikibooks.org/wiki/LaTeX/Title_Creation
+%
+\usepackage[italian]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage[utf8]{inputenc}
+\usepackage{subcaption}
+\usepackage[nottoc,numbib]{tocbibind}
+\usepackage{titlesec}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{microtype} % riduce/elimina gli Overfull \hbox comprimendo leggermente i caratteri a fine riga
+
+\usepackage[section]{placeins} % le figure non scavalcano l'inizio della sezione successiva
+
+% Stile minimale per i listati di codice in Appendice — nessuna dipendenza
+% esterna oltre a 'listings' (già inclusa in qualunque distribuzione TeX
+% completa), niente shell-escape richiesto (a differenza di 'minted').
+\lstdefinestyle{javastyle}{
+    language=Java,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue!60!black}\bfseries,
+    commentstyle=\color{gray},
+    stringstyle=\color{orange!70!black},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    frame=single,
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4
+}
+
+\titleformat{\chapter}[display]{\Huge\bfseries}{}{0pt}{\thechapter.\ }
+\titleformat{name=\chapter,numberless}[display]{\Huge\bfseries}{}{0pt}{} % Indice: senza "0."
+
+\graphicspath{{figures/}}
+
+\begin{document}
+\setlength{\emergencystretch}{3em} % concede spazio extra solo alle righe che altrimenti uscirebbero dal margine, senza allargare tutte le altre
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Title Page [start]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Declare new goemetry for the title page only.
+\newgeometry{margin=1in}
+\begin{titlepage}
+	\centering
+	\includegraphics[width=0.34\textwidth]{logo-unipg}\par\vspace{1cm}
+	\large{Tesina Finale di}\par
+	\large{\textbf{Programmazione di Interfacce Grafiche e Dispositivi Mobili}}\par
+	\small{Corso di Laurea in Ingegneria Informatica ed Elettronica -- A.A. 2025-2026}\par
+	\textsc{\small{Dipartimento di Ingegneria}}\par
+
+	\vspace{0.5cm}
+	docente\par
+	Prof.~Luca \textsc{Grilli}
+
+	\vspace{1cm}
+	\vspace{1cm}
+	\textbf{\huge{Sonic the Hedgehog}}\par
+	\vspace{0.2cm}
+	applicazione desktop \textsc{Java Swing}\par
+	\vspace{2cm}
+	\includegraphics[width=0.5\textwidth]{figures/sonic_logo.png}\par\vspace{2cm}
+	\vspace{1cm}
+
+	\large{studenti}\par
+	\vspace{0.2cm}
+	\begin{tabular}{ l l l l }
+	\large{364567} & \large{\textbf{Salvatore Marco}} & \large{\textbf{Stornello}} & \small{salvatoremarco.stornello@studenti.unipg.it}\\
+	\large{364744} & \large{\textbf{Leonardo}} & \large{\textbf{Vanni}} & \small{leonardo.vanni@studenti.unipg.it}\\
+	\end{tabular}
+
+	\vfill
+	\raggedright
+	\small{Data ultimo aggiornamento: \today}
+\end{titlepage}
+\restoregeometry
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Title Page [end]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\tableofcontents
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Descrizione del Problema [start]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Descrizione del Problema}\label{ch:despro}
+L'obiettivo di questo lavoro è lo sviluppo di un'applicazione desktop, denominata \emph{Sonic The Hedgehog Java}, che riproduce il primo livello, Green Hill Zone, del primo capitolo della serie platform \emph{Sonic the Hedgehog}, pubblicato da Sega nel 1991~\cite{wiki_sonic1}. Il criterio che ha guidato tutto il progetto è l'aderenza al comportamento del gioco originale. Per il movimento del personaggio ci siamo basati sulla \emph{Sonic Physics Guide}~\cite{spg_2024}, un documento scritto e mantenuto dalla comunità di sviluppatori indipendenti che descrive nel dettaglio la fisica del gioco originale.
+
+\medskip
+Questa fedeltà va intesa nel comportamento percepito durante il gioco e non come una copia esatta dell'originale. La guida è stata il nostro riferimento principale: l'abbiamo seguita dove possibile e adattata quando le esigenze del progetto lo richiedevano. Le differenze rispetto all'originale sono segnalate nelle sezioni in cui compaiono.
+
+\medskip
+
+
+Dato che la fisica, basata sulla velocità e sulla conservazione dell'inerzia (Sezione~\ref{se:videogioco}), è l'elemento che caratterizza il gioco e tutto il resto si costruisce sopra di essa, lo sviluppo è stato diviso in due fasi. Nella prima ci siamo occupati soltanto della fisica del personaggio, verificandola rampa per rampa e superficie per superficie con la Sonic Physics Guide. Solo dopo, nella seconda fase, abbiamo aggiunto le altre componenti descritte nella specifica dei requisiti: nemici, oggetti interattivi, audio, telecamera dinamica e rifiniture grafiche dei livelli.
+
+\medskip
+Di seguito sarà data una breve descrizione del videogioco originale, dopodiché si fornirà una descrizione della versione realizzata.
+
+%----------------------------------------------
+% Sezione: Il Videogioco Sonic the Hedgehog [start]
+%----------------------------------------------
+\section{Il Videogioco Sonic the Hedgehog}\label{se:videogioco}
+\emph{Sonic the Hedgehog} è un videogioco a piattaforme bidimensionale nel quale il giocatore controlla Sonic, un riccio antropomorfo capace di raggiungere velocità elevate, attraverso una serie di ambientazioni dette \emph{Zone}, ciascuna suddivisa in più \emph{Atti}. L'obiettivo di ogni atto è raggiungere la fine del livello superando ostacoli, dislivelli e nemici, fino allo scontro con l'antagonista principale, il Dottor Robotnik. Alcune schermate del gioco sono mostrate in Figura~\ref{fig:og-screens}.
+
+Elemento distintivo del gameplay sono gli \emph{anelli} (\emph{rings}), disseminati lungo il percorso: non rappresentano punti vita, ma fungono da scudo contro i danni. Se il personaggio è colpito da un nemico o da un ostacolo mentre possiede almeno un anello, li perde tutti e resta temporaneamente invulnerabile; un colpo subito senza anelli, la caduta in un burrone o lo scadere del tempo limite ne provocano invece la morte immediata~\cite{wiki_sonic1}.
+
+L'aspetto più riconoscibile del gioco, e quello su cui si concentra questo progetto, è però la sua fisica. La velocità del personaggio aumenta progressivamente durante la corsa e si conserva nel passaggio tra terra e aria. Questo permette di salire su rampe sempre più ripide, di raggomitolarsi in una palla per rotolare in discesa sempre più velocemente e di percorrere i famosi \emph{loop}, anelli verticali che si completano solo con una velocità sufficiente. Proprio per questo il funzionamento interno del gioco è stato studiato e documentato in dettaglio dalla comunità di sviluppatori indipendenti~\cite{spg_2024}.
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{.31\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/og-screen1.jpg}
+  \caption{}
+  \label{fig:snap1}
+\end{subfigure}
+\hfill
+\begin{subfigure}{.31\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/og-screen2.jpg}
+  \caption{}
+  \label{fig:snap2}
+\end{subfigure}
+\hfill
+\begin{subfigure}{.31\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/og-screen3.jpg}
+  \caption{}
+  \label{fig:snap3}
+\end{subfigure}
+\caption{Tre schermate del videogioco \emph{Sonic the Hedgehog} originale (1991).
+La schermata (a) mostra Sonic in corsa lungo un pendio di Green Hill Zone, con gli
+anelli disposti sul percorso e l'interfaccia (HUD) che riporta punteggio, tempo,
+anelli e vite residue. La schermata (b) ritrae Scrap Brain Zone, un'ambientazione
+industriale costellata di ostacoli elettrici, con il contatore degli anelli a zero:
+in questa condizione un solo colpo è fatale. La schermata (c) mostra Sonic
+raggomitolato in palla mentre rimbalza sui \emph{bumper} a stella di Spring Yard
+Zone.}
+\label{fig:og-screens}
+\end{figure}
+
+%----------------------------------------------
+% Sezione: Il Videogioco Sonic the Hedgehog [end]
+%----------------------------------------------
+
+
+%----------------------------------------
+% Sezione: L'applicazione Sonic The Hedgehog Java [start]
+%----------------------------------------
+\section{L'applicazione Sonic The Hedgehog Java}\label{se:appjava}
+\emph{Sonic The Hedgehog Java} riproduce il primo livello del gioco originale, Green Hill Zone. Il personaggio accelera e frena gradualmente, conserva l'inerzia tra terra e aria e può percorrere rampe, muri, soffitti e loop, completi o parziali, come descritto nella Sezione~\ref{se:videogioco}.
+
+Il livello è descritto separatamente dal resto del gioco, così per aggiungerne altri non serve modificare il motore. Durante la partita lo sprite del personaggio cambia in base al suo stato (fermo, in corsa, in salto, mentre rotola, accovacciato, in attesa dopo un periodo di inattività, in bilico sul bordo di una piattaforma). La telecamera segue il personaggio in modo fluido, senza scatti dovuti a piccoli salti o dislivelli, e allarga la visuale quando il giocatore guarda in alto o si accovaccia.
+
+Come nel gioco originale, gli anelli raccolti, il cui numero è mostrato a schermo, fanno da protezione: se il personaggio viene colpito perde tutti gli anelli invece di morire. Il livello contiene anche nemici (\emph{badnik}) con comportamenti diversi (Motobug, Buzz Bomber e Chopper), ostacoli solidi, spuntoni, molle, ponti e il traguardo di fine atto. La partita è accompagnata da una musica di sottofondo e da effetti sonori per le azioni principali, e l'audio si può disattivare dal menu di pausa.
+
+L'applicazione distingue le varie fasi di una sessione di gioco: menu principale (con la scelta del livello), schermata introduttiva dell'atto, partita, pausa, game over e livello completato, con il riepilogo del punteggio diviso per bonus (Figura~\ref{fig:app-screens}). Nella versione di sviluppo c'è anche una modalità di debug, attivabile con un tasto dedicato, che mostra la sagoma fisica degli elementi e serve a controllare che quello che viene calcolato coincida con quello che si vede a schermo.
+
+Oltre al primo livello del gioco originale, realizzato per intero, la versione di sviluppo contiene un livello di test della fisica, con tutti i tipi di rampa e di loop in sequenza. Il gioco può essere esteso con altri livelli senza modificarne la struttura, come discusso nel Capitolo~\ref{ch:conc}.
+
+\vspace{1em}
+
+\begin{figure}[!htbp]
+\centering
+\noindent\begin{subfigure}{.40\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/menu.png}
+  \caption{}
+  \label{fig:app-menu}
+\end{subfigure}
+\hfill
+\begin{subfigure}{.40\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/game.png}
+  \caption{}
+  \label{fig:app-game}
+\end{subfigure}
+\par\vspace{0.8em}
+\noindent\begin{subfigure}{.40\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/pause.png}
+  \caption{}
+  \label{fig:app-pause}
+\end{subfigure}
+\hfill
+\begin{subfigure}{.40\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/bonus.png}
+  \caption{}
+  \label{fig:app-bonus}
+\end{subfigure}
+\caption{Schermate dell'applicazione \emph{Sonic The Hedgehog Java}: (a) menu
+principale con scelta del livello e audio; (b) partita a Green Hill Zone con HUD;
+(c) menu di pausa; (d) riepilogo di fine atto con bonus tempo e anelli.}
+\label{fig:app-screens}
+\end{figure}
+%----------------------------------------
+% Sezione: L'applicazione Sonic The Hedgehog Java [end]
+%----------------------------------------
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Descrizione del Problema [end]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Specifica dei Requisiti [start]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Specifica dei Requisiti}\label{ch:spereq}
+
+L'applicazione \emph{Sonic The Hedgehog Java} soddisfa i seguenti requisiti. Come anticipato nel capitolo precedente, sono stati realizzati in due fasi: i requisiti dall'\ref{req:physics} al~\ref{req:debug} appartengono alla prima fase, dedicata alla fisica del personaggio e alla sua verifica, quelli dal~\ref{req:audio} al~\ref{req:levels} alla seconda, iniziata a fisica completata.
+
+\begin{enumerate}
+    \item \label{req:physics} Fisica del personaggio: movimento che conserva la quantità di moto tra la fase a terra e quella in aria, con accelerazione, decelerazione e attrito calibrati sui valori di riferimento della Sonic Physics Guide, salto a intensità variabile in base alla durata della pressione del tasto, stato di rotolamento con attrito e frenata differenti rispetto alla corsa.
+    \item Rilevamento del terreno: riconoscimento della superficie calpestata e della sua inclinazione, con supporto a rampe e avvallamenti curvi in entrambe le direzioni, muri e soffitti percorribili, e realizzazione di anelli circolari, completi (\emph{loop}) e parziali (\emph{semi-loop}).
+    \item Animazioni: cambio dinamico dello sprite in base allo stato fisico del personaggio (fermo, in corsa, in salto, rotolante, accovacciato, in attesa con animazione di noia dopo un'inattività prolungata, in bilico sul bordo di una piattaforma), rotazione progressiva dello sprite coerente con l'inclinazione del terreno percorso.
+    \item Telecamera dinamica: inseguimento orizzontale del personaggio senza ritardo, inseguimento verticale mediato da una zona morta per attutire piccoli dislivelli, e comportamento dedicato di scorrimento (\emph{panning}) quando il personaggio guarda verso l'alto o si accovaccia.
+    \item Level design basato su dati: geometria e sfondo grafico di ciascun livello definiti in un file esterno, separato dal codice sorgente dell'applicazione, in modo da poter aggiungere o modificare un livello senza intervenire sul resto del gioco.
+    \item \label{req:rings} Raccolta oggetti: anelli posizionabili nel livello, raccoglibili al contatto con il personaggio, con relativo conteggio visualizzato a schermo; il loro possesso funge da protezione contro i danni subiti (si veda il requisito~\ref{req:enemies}), come nel gioco originale.
+    \item Gestione degli stati di gioco: macchina a stati finiti che gestisce le transizioni tra menu principale, introduzione d'atto, partita attiva, pausa, game over e livello completato.
+    \item \label{req:debug} Strumenti di debug: modalità di visualizzazione, attivabile con un tasto dedicato durante la partita, che sovrappone alla grafica del livello la sagoma fisica di ogni elemento e mostra alcune informazioni sul personaggio (angolo del terreno, velocità, quadrante corrente). È servita sia durante lo sviluppo, per controllare che mappa logica e mappa grafica coincidano, sia per la presentazione del progetto.
+    \item \label{req:audio} Audio: sottofondo musicale ed effetti sonori legati alle azioni del personaggio (salto, raccolta anelli, danno, sconfitta di un nemico, ...), disattivabili insieme da un'opzione dedicata nel menu di pausa senza interrompere la partita in corso.
+    \item \label{req:enemies} Nemici e ostacoli: nemici (\emph{badnik}) con movimenti diversi, ostacoli solidi e piattaforme speciali (ad esempio molle e ponti che si flettono al passaggio del personaggio), che possono infliggere danno o interagire con il personaggio. Se il personaggio viene colpito mentre possiede almeno un anello, perde gli anelli invece di morire (requisito~\ref{req:rings}); un nemico colpito dall'alto, durante un salto o un rotolamento viene invece sconfitto.
+    \item \label{req:backgrounds} Sfondi e scenografia: sfondi grafici a più livelli di profondità (\emph{parallax}) associati a ciascun livello, per una resa visiva coerente con l'ambientazione del gioco originale.
+    \item \label{req:levels} Espansione dei livelli: aggiunta di ambientazioni oltre al primo livello, resa possibile senza interventi sul resto del gioco grazie alla separazione tra codice sorgente e configurazione dei livelli (parzialmente realizzato: nella versione di sviluppo il livello di test è già selezionabile da menu; un secondo atto di gioco vero e proprio resta uno sviluppo futuro, si veda il Capitolo~\ref{ch:conc}).
+\end{enumerate}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Specifica dei Requisiti [end]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Progetto [start]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Progetto}\label{ch:prog}
+
+% Architettura del Sistema Software [start]
+%-------------------------------------------
+\section{Architettura del Sistema Software}\label{ch:arch}
+
+Il progetto segue l'architettura \textbf{Model View Controller} (\textbf{MVC}), adottata in tutto il corso~\cite{grilli_dispense}. Separare la logica di gioco, la grafica e la gestione dell'input permette di sviluppare, verificare e modificare ogni parte in modo quasi indipendente dalle altre. I tre package (\texttt{model}, \texttt{view} e \texttt{controller}, contenuti nel package \texttt{jsonic}) comunicano attraverso interfacce. I componenti di coordinamento del Controller e il punto di ingresso della View sono Singleton, e il metodo statico \texttt{getInstance()} è esposto direttamente dalle interfacce (\texttt{IGameEngine}, \texttt{IControllerForModel}, \texttt{IControllerForView}, \texttt{IView}), così chi li usa dipende solo dall'interfaccia e non dall'implementazione. Il Model (\texttt{Level}) invece non è un Singleton: viene creato e gestito da \texttt{ControllerForModel}, che lo ricostruisce da zero quando si cambia livello (Figura~\ref{fig:arch-mvc}).
+
+% --- Figura 3.1: architettura MVC (TikZ, notazione UML a lecca-lecca per le interfacce) ---
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+    font=\sffamily,
+    box/.style={draw, rounded corners=4pt, thick, fill=gray!10, minimum width=3.4cm, minimum height=2.3cm, align=center, font=\sffamily\footnotesize},
+    arr/.style={-{Stealth[length=2.3mm]}, thick},
+    darr/.style={-{Stealth[length=2.3mm]}, thick, dashed},
+    lbl/.style={font=\sffamily\scriptsize, align=center},
+    ball/.style={draw, thick, fill=white, circle, inner sep=0pt, minimum size=0.24cm}
+]
+  % Tre moduli
+  \node[box] (model) at (0,0)    {\textbf{\normalsize Model}\\jsonic.model\\[4pt]\scriptsize Level, Player, TileMap,\\[-1pt]\scriptsize LoopRegion, Item, Enemy};
+  \node[box] (ctrl)  at (6.2,0)  {\textbf{\normalsize Controller}\\jsonic.controller\\[4pt]\scriptsize GameEngine, GameLoop,\\[-1pt]\scriptsize ControllerForModel/View};
+  \node[box] (view)  at (12.4,0) {\textbf{\normalsize View}\\jsonic.view\\[4pt]\scriptsize GameView, renderer,\\[-1pt]\scriptsize AudioManager, snapshot};
+
+  % Controller -> Model: il Controller conosce il Level come classe concreta
+  \draw[arr] (4.5,0.5) -- node[above, lbl] {ControllerForModel\\possiede il Level} (1.7,0.5);
+
+  % ICameraTarget: fornita dal Model (pallina), richiesta dal Controller (coppa)
+  \draw[thick] (1.7,-0.5) -- (2.98,-0.5);
+  \node[ball] at (3.1,-0.5) {};
+  \draw[thick] (3.1,-0.3) arc[start angle=90, end angle=-90, radius=0.2];
+  \draw[thick] (3.3,-0.5) -- (4.5,-0.5);
+  \node[below, lbl] at (3.1,-0.72) {ICameraTarget\\(letta da Camera)};
+
+  % IView: fornita dalla View (pallina), richiesta dal Controller (coppa)
+  \draw[thick] (7.9,0.5) -- (9.1,0.5);
+  \draw[thick] (9.3,0.7) arc[start angle=90, end angle=270, radius=0.2];
+  \node[ball] at (9.3,0.5) {};
+  \draw[thick] (9.42,0.5) -- (10.7,0.5);
+  \node[above, lbl] at (9.3,0.72) {IView\\render(snapshot)};
+
+  % Controller ..> View: costruisce gli snapshot e registra l'InputHandler
+  \draw[darr] (7.9,-0.5) -- node[below, lbl] {crea gli snapshot,\\registra InputHandler} (10.7,-0.5);
+
+  % View ..> Model: lettura degli oggetti del Model tramite gli snapshot
+  \draw[darr] (12.4,1.15) -- (12.4,2.0) -- node[above, lbl] {la View legge Player, Item ed Enemy contenuti negli snapshot (sola lettura)} (0,2.0) -- (0,1.15);
+
+  % IAudioPlayer: richiesta dal Model (coppa), fornita dalla View (pallina)
+  \draw[thick] (0,-1.15) -- (0,-2.0) -- (6.0,-2.0);
+  \draw[thick] (6.2,-1.8) arc[start angle=90, end angle=270, radius=0.2];
+  \node[ball] at (6.2,-2.0) {};
+  \draw[thick] (6.32,-2.0) -- (12.4,-2.0) -- (12.4,-1.15);
+  \node[above, lbl] at (6.2,-1.78) {IAudioPlayer};
+  \node[below, lbl] at (3.0,-2.05) {il Model richiede l'audio};
+  \node[below, lbl] at (9.4,-2.05) {la View lo fornisce (AudioPlayerAdapter)};
+\end{tikzpicture}
+\caption{Architettura MVC dell'applicazione \emph{Sonic The Hedgehog Java} e interfacce di confine tra i moduli.}
+\label{fig:arch-mvc}
+\end{figure}
+
+Il flusso tra i moduli è unidirezionale. Il Model non ha riferimenti al Controller o alla View e comunica con l'esterno, e anche tra le sue parti, solo tramite interfacce (\texttt{IPhysicsWorld}, \texttt{ICollector}, \texttt{ICameraTarget}, \texttt{IAudioPlayer}, \texttt{ISoundEmitter}). Per un progetto basato sulla fisica questo è un vantaggio importante, perché il \texttt{Player} si può creare e interrogare da solo, senza finestra, game loop o input reale, passandogli una semplice implementazione di prova di \texttt{IPhysicsWorld} e \texttt{ISoundEmitter}. In pratica, però, la fisica l'abbiamo verificata soprattutto giocando, sul livello di test e con la modalità di debug attiva (requisito~\ref{req:debug}), confrontando frame per frame l'angolo e la velocità mostrati a schermo con i valori previsti dalla Sonic Physics Guide.
+
+Il Controller è diviso in tre Singleton, ognuno con un compito preciso (Sezione~\ref{se:arch.controller}). \texttt{GameEngine} è il punto di ingresso e gestisce il game loop. \texttt{ControllerForModel} possiede il \texttt{Level} ed è l'unico punto da cui il resto del Controller può ottenerlo. \texttt{ControllerForView} gestisce la telecamera e la macchina a stati, e costruisce a ogni frame lo snapshot che la View disegna. Grazie a questa divisione, leggendo un'interfaccia si capisce subito quali informazioni passano tra Model, View e Controller.
+
+% Architettura del Sistema Software [end]
+%-------------------------------------------
+% Model [start]
+%-------------------------------------------
+\section{Model}\label{se:arch.model}
+
+Il Model, contenuto nel package \texttt{jsonic.model}, non dipende dalle librerie grafiche di Java. L'unica classe di \texttt{java.awt} che usa è \texttt{Rectangle}, solo come rettangolo geometrico per le aree di collisione. Anche l'immagine di sfondo del livello viene caricata e disegnata dalla View, mentre \texttt{LevelConfig} ne conserva soltanto il percorso e le dimensioni. Il Model rappresenta lo stato del gioco in termini logici (posizioni, velocità, angoli, stati) e lascia alla View il compito di trasformarlo in pixel. Il suo diagramma delle classi è diviso in due parti: il nucleo, con \texttt{Level}, \texttt{Player} e le interfacce (Figura~\ref{fig:uml-model-core}), e le gerarchie di oggetti e nemici (Figura~\ref{fig:uml-model-entities}, Sezione~\ref{se:model.enemies}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/uml_model_core}
+\caption{Diagramma delle classi del nucleo del Model: \texttt{Level}, \texttt{Player}, mappa, loop e interfacce di confine.}
+\label{fig:uml-model-core}
+\end{figure}
+
+\subsection{Level: la gestione della partita}\label{se:model.level}
+
+La classe \texttt{Level} è il punto di ingresso del Model. Contiene la mappa (\texttt{TileMap}), il personaggio (\texttt{Player}) e le liste di nemici e oggetti, e implementa le interfacce \texttt{IPhysicsWorld} e \texttt{ISoundEmitter}, che il \texttt{Player} usa per interrogare il mondo e riprodurre gli effetti sonori. Il metodo \texttt{update()} viene chiamato una volta per ogni tick del game loop. Se il personaggio sta morendo, la fisica normale viene sospesa finché la caduta non è finita. Altrimenti vengono aggiornati prima oggetti e nemici, poi il personaggio, e infine vengono controllate le condizioni che dipendono dalla sua nuova posizione: la caduta in un burrone, la metà attiva dei loop, la serie di nemici sconfitti e le collisioni con oggetti e nemici. L'ordine è importante: se la caduta venisse controllata prima di aggiornare il personaggio, si userebbe la posizione del frame precedente e la morte verrebbe rilevata con un frame di ritardo.
+
+\subsection{Player: la fisica del personaggio}\label{se:model.player}
+
+La parte più complessa del progetto è la classe \texttt{Player}, che implementa il modello fisico della Sonic Physics Guide~\cite{spg_2024}. A terra il movimento non è descritto con una velocità orizzontale e una verticale, ma con una sola velocità lungo la superficie, \texttt{gSpeed}, e con l'angolo della superficie, \texttt{groundAngle}. A ogni frame le due componenti vengono ricavate da \texttt{gSpeed} (\texttt{velX = gSpeed * cos(rad)}, \texttt{velY = -gSpeed * sin(rad)}). In questo modo rampe, pareti e loop vengono gestiti con lo stesso codice, e cambia solo l'angolo del terreno sotto il personaggio.
+
+Per estendere il concetto di ``sotto i piedi'' a pareti e soffitti si usano quattro \emph{quadranti di gravità} (\texttt{FLOOR}, \texttt{RIGHT\_WALL}, \texttt{CEILING}, \texttt{LEFT\_WALL}), rappresentati in Figura~\ref{fig:quadranti-tikz} e mostrati durante il gioco in Figura~\ref{fig:debug-quadranti}. In base al quadrante, il metodo \texttt{computeModeVectors()} ruota le direzioni ``verso il basso'' (\texttt{downX}, \texttt{downY}, \texttt{downDir}) e ``in avanti'' (\texttt{perpX}, \texttt{perpY}), così il codice che rileva il terreno è scritto una sola volta e funziona allo stesso modo nei quattro casi. Il terreno viene rilevato da due sensori ai lati del personaggio (\texttt{footSensor(-currentRadiusX)} e \texttt{footSensor(+currentRadiusX)}), che cercano la superficie lungo \texttt{downDir}. Il metodo \texttt{pickSurface()} sceglie il sensore che trova la superficie più vicina e usa solo il suo angolo, senza fare la media tra i due, per evitare movimenti strani quando il personaggio è a cavallo di un dislivello. Quando l'angolo porta il personaggio in un nuovo quadrante, \texttt{updateGroundSensors()} lo riaggancia subito alla superficie con le nuove direzioni, perché i sensori orientati come nel quadrante precedente non troverebbero la superficie curva.
+
+% --- FIGURA 3.3 GIA' DISEGNATA IN TIKZ (compila direttamente senza file esterni) ---
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=1.15, font=\small]
+  % Settori colorati per i 4 quadranti
+  \fill[green!15] (0,0) -- (-45:2.5) arc (-45:45:2.5) -- cycle;
+  \fill[blue!15]  (0,0) -- (45:2.5)  arc (45:135:2.5) -- cycle;
+  \fill[red!15]   (0,0) -- (135:2.5) arc (135:225:2.5) -- cycle;
+  \fill[orange!15](0,0) -- (225:2.5) arc (225:315:2.5) -- cycle;
+
+  % Circonferenza e diagonali di confine (45, 135, 225, 315)
+  \draw[thick] (0,0) circle (2.5);
+  \draw[dashed, thick, gray!80!black] (45:2.8) -- (225:2.8);
+  \draw[dashed, thick, gray!80!black] (135:2.8) -- (315:2.8);
+  \draw[thin, gray!60] (-2.5,0) -- (2.5,0);
+  \draw[thin, gray!60] (0,-2.5) -- (0,2.5);
+
+  % Nota: nella convenzione di gioco 0° è in basso (FLOOR), 90° a destra (RIGHT_WALL),
+  % 180° in alto (CEILING), 270° a sinistra (LEFT_WALL).
+  % In coordinate polari TikZ: -90° = basso, 0° = destra, +90° = alto, 180° = sinistra.
+  \node[font=\footnotesize\bfseries, align=center] at (-90:1.55) {\texttt{FLOOR}\\($0^\circ$)};
+  \node[font=\footnotesize\bfseries, align=center] at (0:1.55)   {\texttt{RIGHT\_WALL}\\($90^\circ$)};
+  \node[font=\footnotesize\bfseries, align=center] at (90:1.55)  {\texttt{CEILING}\\($180^\circ$)};
+  \node[font=\footnotesize\bfseries, align=center] at (180:1.55) {\texttt{LEFT\_WALL}\\($270^\circ$)};
+
+  % Etichette degli angoli di confine
+  \node[ right] at (-45:2.8) {$45^\circ$};
+  \node[above right] at (45:2.8)  {$135^\circ$};
+  \node[above left]  at (135:2.8) {$225^\circ$};
+  \node[below left]  at (225:2.8) {$315^\circ$};
+\end{tikzpicture}
+\caption{Suddivisione dei quattro quadranti di gravità (\texttt{PhysicsMode}) in funzione dell'angolo della superficie (\texttt{Player.modeForAngle()}). Al passaggio continuo tra quadranti è applicata una soglia di isteresi di $\pm 6^\circ$ attorno alle diagonali tratteggiate.}
+\label{fig:quadranti-tikz}
+\end{figure}
+
+% --- BLOCCO FIGURA 3.4 CON I 4 SCREENSHOT GIA' PRESENTI IN figures/ ---
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/floor.png}
+  \caption{\texttt{FLOOR} ($0^\circ$)}
+  \label{fig:quad-floor}
+\end{subfigure}
+\hfill
+\begin{subfigure}{.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/right_wall.png}
+  \caption{\texttt{RIGHT\_WALL} ($90^\circ$)}
+  \label{fig:quad-rwall}
+\end{subfigure}
+\par\vspace{0.6em}
+\begin{subfigure}{.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/ceiling.png}
+  \caption{\texttt{CEILING} ($180^\circ$)}
+  \label{fig:quad-ceil}
+\end{subfigure}
+\hfill
+\begin{subfigure}{.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/left_wall.png}
+  \caption{\texttt{LEFT\_WALL} ($270^\circ$)}
+  \label{fig:quad-lwall}
+\end{subfigure}
+\caption{Il personaggio nei quattro quadranti di gravità durante l'attraversamento di un loop con la modalità di debug attiva (hitbox, sensori del terreno, circonferenza analitica del loop e telemetria a schermo).}
+\label{fig:debug-quadranti}
+\end{figure}
+
+Il passaggio tra due quadranti non avviene esattamente sui confini a 45°, 135°, 225° e 315°. Altrimenti, quando il personaggio si ferma e torna indietro proprio vicino a un confine (ad esempio se non ha abbastanza velocità per completare un loop), le piccole oscillazioni dell'angolo lo farebbero passare da un quadrante all'altro a ogni frame. Per evitarlo abbiamo introdotto un'isteresi di 6° nel metodo \texttt{stillInQuadrant()}: il personaggio lascia il quadrante corrente solo quando l'angolo supera il confine di almeno 6°. All'atterraggio (\texttt{checkAirToGroundCollisions()}) si usa invece il confine esatto di \texttt{modeForAngle()}, perché lì il quadrante viene scelto una sola volta e non c'è il rischio di oscillazioni.
+
+Oltre al rilevamento del terreno, \texttt{Player} gestisce la conversione della velocità al momento dell'atterraggio, che dipende dall'angolo della superficie, e l'arresto contro gli ostacoli solidi tramite due sonde all'altezza della testa e dei piedi (\texttt{checkGroundObstacle()}). Queste sonde servono perché i sensori di terra cercano la superficie solo sotto il personaggio e non vedono un muro davanti a lui. Infine \texttt{Player} calcola lo stato del personaggio (\texttt{IDLE}, \texttt{RUNNING}, \texttt{JUMPING}, \texttt{ROLLING}, \texttt{CROUCHING}, \texttt{LOOKING\_UP}, \texttt{BALANCE}, più i flag \texttt{skidding} e \texttt{pushing}), che la View usa per scegliere l'animazione.
+
+\subsection{Hitbox e raggi}\label{se:model.hitbox}
+
+Le dimensioni del personaggio non sono espresse con larghezza e altezza a partire da un angolo, come si fa di solito nei giochi 2D, ma con dei raggi misurati dal suo centro (\texttt{x}, \texttt{y}), definiti dalle costanti \texttt{BASE\_RADIUS\_X/Y}, \texttt{ROLL\_RADIUS\_X/Y}, \texttt{HITBOX\_RADIUS\_X/Y} e \texttt{PUSH\_RADIUS}. È la stessa convenzione della Sonic Physics Guide, in cui ogni hitbox è un rettangolo centrato sulla posizione dell'oggetto~\cite{spg_2024}. Anche i valori sono presi dalla guida: 9 e 19 in piedi, 7 e 14 in rotolamento e in salto, 10 per le sonde contro i muri, tutti moltiplicati per il fattore di scala \texttt{SCALE}, pari a 3.
+
+Questa rappresentazione ha due vantaggi pratici. Quando il personaggio passa dalla posa normale a quella in rotolamento (\texttt{updatePhysicsGeometry()}) basta assegnare i nuovi raggi, e nello stesso tick sono i sensori a riposizionare il centro in modo che i piedi restino appoggiati alla superficie (Figura~\ref{fig:hitbox-comparison}). Inoltre il raggio verticale serve anche a \texttt{footSensor()}, che posiziona la punta del sensore a \texttt{currentRadiusY} dal centro, nella direzione ``verso il basso'' del quadrante attivo, come indicato dalla guida (Figura~\ref{fig:uml-sensor-seq}).
+
+La hitbox usata per le collisioni con oggetti e nemici (\texttt{HITBOX\_RADIUS\_X/Y}, 8 e 16) è più piccola della sagoma fisica, in modo che il contatto con un nemico avvenga solo quando i due si sovrappongono davvero. Come indicato dalla guida, la sua altezza è pari al raggio verticale meno 3 pixel~\cite{spg_2024}. Noi la calcoliamo sul raggio in piedi e la teniamo uguale anche in rotolamento, mentre nel gioco originale si riduce insieme al raggio.
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{.45\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/hitbox_stand.png}
+  \caption{In piedi (raggi $9 \times 19$)}
+  \label{fig:hitbox-stand}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{.43\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/hitbox_roll.png}
+  \caption{In rotolamento (raggi $7 \times 14$)}
+  \label{fig:hitbox-roll}
+\end{subfigure}
+\caption{Il personaggio in modalità debug, alla stessa scala. Il rettangolo rosso è il rettangolo fisico, centrato sulla posizione $(x, y)$; la linea blu ne segna la base, i punti magenta le superfici trovate dai due sensori di terra. In alto: angolo del terreno, \texttt{gSpeed} e quadrante attivo.}
+\label{fig:hitbox-comparison}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/uml_sensor_seq}
+\caption{Diagramma di sequenza del rilevamento del terreno tramite i due sensori laterali A e B.}
+\label{fig:uml-sensor-seq}
+\end{figure}
+
+\subsection{Coordinate e collisioni}\label{se:coord-collisioni}
+
+Nel progetto ci sono tre sistemi di coordinate (Figura~\ref{fig:coord-chain}). La \emph{griglia di tile} indica una posizione nel livello con colonna e riga, indipendentemente dalla scala grafica. Le coordinate di \emph{mondo} sono in pixel: una tile misura 48 pixel (\texttt{TILE\_SIZE}), cioè i 16 pixel originali dei fogli sprite moltiplicati per il fattore di scala \texttt{SCALE}, pari a 3. Tutte le grandezze fisiche di \texttt{Player} (velocità, raggi, soglie) sono definite direttamente in questa unità, quindi durante la fisica non servono conversioni. Le coordinate di \emph{schermo}, infine, si ottengono sottraendo alla posizione nel mondo quella della telecamera (Sezione~\ref{se:arch.controller}). Gli sprite animati fanno eccezione: restano alla risoluzione originale fino al momento del disegno, quando \texttt{PlayerRenderer}, \texttt{ItemView} ed \texttt{EnemyView} li ingrandiscono di \texttt{SCALE}. Questo è l'unico punto in cui le due scale devono essere coerenti.
+
+% --- Figura: catena delle coordinate (TikZ, stile sans-serif come gli UML) ---
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+    font=\sffamily,
+    node distance=1.0cm and 2.1cm,
+    box/.style={draw, rounded corners=4pt, thick, align=center, inner sep=6pt, minimum height=1.7cm, font=\sffamily\footnotesize, fill=gray!10},
+    arr/.style={-{Stealth[length=2.5mm]}, thick},
+    lbl/.style={font=\sffamily\scriptsize, align=center}
+]
+  \node[box] (grid) {\textbf{Griglia di tile}\\(col, row)\\indice nella TileMap};
+  \node[box, right=of grid] (world) {\textbf{Coordinate di mondo}\\(worldX, worldY), in px\\1 tile = 16 $\times$ 3 = 48 px};
+  \node[box, right=of world] (screen) {\textbf{Coordinate di schermo}\\(screenX, screenY), in px\\disegno su Graphics2D};
+  \node[box, below=of world, fill=white] (sprite) {\textbf{Fogli sprite nativi}\\risoluzione originale, 16 px};
+
+  \draw[arr] (grid) -- node[above, lbl] {$\times$ TILE\_SIZE\\(48 px)} (world);
+  \draw[arr] (world) -- node[above, lbl] {$-$ posizione\\telecamera} (screen);
+  \draw[arr, dashed] (sprite) -| node[pos=0.25, below, lbl] {$\times$ SCALE solo in drawImage()} (screen);
+\end{tikzpicture}
+\caption{Catena di trasformazione tra coordinate di griglia, coordinate fisiche del mondo e coordinate di rendering a schermo.}
+\label{fig:coord-chain}
+\end{figure}
+
+Per le collisioni usiamo due meccanismi diversi. Il terreno (rampe, muri, soffitti e loop) richiede una risposta continua, cioè un angolo e non un semplice sì o no, e viene gestito con i sensori della Sonic Physics Guide descritti nella Sezione~\ref{se:model.player}. Con nemici e oggetti, invece, serve solo sapere se c'è stato un contatto. In questo caso a ogni frame la hitbox del personaggio viene confrontata con quella dell'entità usando rettangoli allineati agli assi (AABB, \emph{Axis-Aligned Bounding Box}), che si toccano quando si sovrappongono sia in orizzontale sia in verticale (Sezioni~\ref{se:model.enemies} e~\ref{se:model.items}). Gli ostacoli solidi (\texttt{Rock} e \texttt{Spike}) usano entrambi i meccanismi. Oltre a essere oggetti, occupano anche le tile del terreno (\texttt{Level.spawnSolidObstacle()}), così il personaggio si ferma contro di loro come contro un muro, mentre il danno della \texttt{Spike} viene gestito con la normale collisione AABB (Figura~\ref{fig:debug-rock}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/rock_debug.png}
+\caption{Una \texttt{Rock} in modalità debug. Le tile marcate come piene da \texttt{spawnSolidObstacle()} appaiono velate di scuro, come il terreno a destra (si vedono attorno alla sagoma della roccia) e coincidono con il rettangolo rosso del suo ingombro (\texttt{solidArea}); per la \texttt{Spike} lo stesso rettangolo serve anche a rilevare il danno.}
+\label{fig:debug-rock}
+\end{figure}
+
+\subsection{Rappresentazione del terreno}\label{se:model.terrain}
+
+La geometria del livello è una griglia di tile (\texttt{TileMap}) letta da un file CSV esterno al codice. Per ogni tipo di tile, \texttt{TileType} definisce come calcolare l'altezza della superficie. Le tile rettangolari (piene, oppure alte tre quarti, metà o un quarto, usate come piattaforme attraversabili dal basso) hanno un'altezza costante. Le rampe invece hanno una \emph{heightmap}, cioè un valore di altezza per ogni colonna di pixel, così la superficie sale in modo continuo e non a scalini. Le uniche rampe fatte con le tile sono quelle a 22,5°, la cui heightmap occupa due tile affiancate. Le curve più ripide, come avvallamenti e loop, sono invece archi di circonferenza, descritti più avanti.
+
+Il \texttt{Player} legge la geometria quasi sempre tramite il metodo \texttt{castSensor()}, che parte da un punto, cerca una superficie solida in una delle quattro direzioni (alto, basso, destra, sinistra) e restituisce la più vicina insieme al suo angolo. Con un solo metodo si evitano quattro versioni diverse dello stesso codice, una per quadrante: è il \texttt{Player} a scegliere la direzione in base al proprio orientamento.
+
+I loop, completi o parziali (semi-loop), non sono fatti con le tile, perché una heightmap ha una sola altezza per colonna e non può descrivere una superficie verticale o capovolta. La classe \texttt{LoopRegion} li rappresenta come circonferenze, e l'intersezione con il raggio di un sensore viene calcolata geometricamente. \texttt{Level} interroga sia la mappa sia le \texttt{LoopRegion} e restituisce al \texttt{Player} la superficie trovata per prima, quindi per il \texttt{Player} un loop è una superficie come le altre.
+
+Un loop completo (\texttt{FullLoop}) è formato da due semicirconferenze di 180°: quella destra va dal pavimento al soffitto, quella sinistra dal soffitto al pavimento (Figura~\ref{fig:debug-quadranti}b--d). In ogni istante solo una delle due è solida. L'idea è la stessa del \emph{Layer Switcher} descritto nella Sonic Physics Guide~\cite{spg_2024}, applicata a due semicerchi invece che a due livelli di tile. Il metodo \texttt{updateLoopSwitches()} cambia la metà attiva solo quando l'angolo del personaggio, a terra sul loop, passa davvero per i 180°. Un semplice confronto con i 180° non basterebbe: alla fine di un giro l'angolo passa da circa 360° a poco più di 0°, quindi torna sotto i 180° senza aver attraversato il punto più alto, e il cambio scatterebbe nel momento sbagliato. In quel caso, tornando indietro subito dopo il giro, il personaggio risalirebbe dal lato sbagliato. Quando il personaggio entra nel loop, la metà iniziale viene scelta in base all'angolo della rampa d'ingresso, così il loop funziona anche entrando dal lato opposto. Se invece il personaggio salta direttamente sull'altra metà senza arrivarci da terra, cade attraverso il loop, perché quella metà non è ancora solida. Come il cambio di layer a cui si ispira, anche il cambio di metà è pensato per chi percorre il loop restando a terra.
+
+\subsection{Nemici}\label{se:model.enemies}
+
+Nemici (\texttt{Enemy}) e oggetti (\texttt{Item}) sono due gerarchie separate (Figura~\ref{fig:uml-model-entities}), anche se entrambi hanno una posizione e un'area di collisione. Le collisioni con nemici e oggetti hanno infatti conseguenze molto diverse, e \texttt{Level} le gestisce con due metodi distinti (\texttt{checkEnemyCollisions()} e \texttt{checkItemCollisions()}). Un nemico viene sconfitto se il personaggio lo tocca mentre è raggomitolato (\emph{curled}), cioè in salto o in rotolamento, come nel gioco originale; nel nostro gioco il personaggio è raggomitolato anche quando cade da un dislivello. In tutti gli altri casi il nemico infligge danno, con le stesse regole degli ostacoli. Fa eccezione il rimbalzo dopo un colpo subito (\texttt{hitStun}): anche se il personaggio è in salto, in quel momento non sconfigge i nemici che tocca. Dopo aver sconfitto un nemico il personaggio rimbalza verso l'alto con il 60\% della spinta di un salto, un valore scelto da noi provando il gioco e non preso dalla guida. Le collisioni vengono controllate a ogni frame confrontando il personaggio con ogni nemico e ogni oggetto. Una suddivisione dello spazio sarebbe utile se ogni entità dovesse essere confrontata con tutte le altre, ma qui c'è un solo personaggio, con circa 170 oggetti e una ventina di nemici in tutto il livello, quindi avrebbe solo aggiunto complessità.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/uml_model_entities}
+\caption{Diagramma delle classi delle gerarchie di oggetti (\texttt{Item}) e nemici (\texttt{Enemy}) del Model.}
+\label{fig:uml-model-entities}
+\end{figure}
+
+Sono stati realizzati tre \emph{badnik}, ciascuno con un pattern di movimento indipendente:
+\begin{itemize}
+    \item \textbf{Motobug}: si muove a velocità costante lungo il terreno e, quando trova un muro o un dislivello, si ferma per un secondo e torna indietro. A differenza di Chopper non simula la gravità, ma a ogni frame si aggancia alla superficie sotto di sé, cosa sufficiente per un nemico che non deve mai cadere.
+    \item \textbf{BuzzBomber}: nemico volante che non tocca mai il terreno. Vola in linea retta per un tempo fisso prima di girarsi, a metà della velocità indicata dalla guida (2 pixel originali per frame invece di 4~\cite{spg_2024}, che provando il gioco risultavano troppo veloci). Quando il personaggio si avvicina gli spara un proiettile (\texttt{BuzzBomberShot}), al massimo una volta per ogni tratto di volo.
+    \item \textbf{Chopper}: esce dall'acqua vicino ai ponti, saltando in verticale e ricadendo per effetto della gravità, simulata frame per frame. Come nel gioco originale salta di continuo, senza pause tra un salto e l'altro.
+\end{itemize}
+
+\subsection{Oggetti interattivi}\label{se:model.items}
+
+Gli oggetti comunicano l'esito della collisione tramite l'interfaccia \texttt{ICollector}, implementata da \texttt{Player}, senza dover conoscere la classe concreta del personaggio. Quasi tutti sono decorativi o raccoglibili (\texttt{Ring}, i fiori \texttt{FlowerYellow} e \texttt{FlowerPurple} e i tronchi dei ponti \texttt{BridgeLog}, che si flettono solo graficamente sotto il personaggio). Alcuni hanno invece un comportamento più complesso:
+\begin{itemize}
+    \item \textbf{Rock} e \textbf{Spike}: sono ostacoli solidi. A differenza degli altri oggetti occupano anche le tile del terreno (\texttt{Level.spawnSolidObstacle()} segna come pieno tutto l'ingombro dello sprite, non solo la tile del marcatore), quindi il personaggio si ferma contro di loro come contro un muro. \texttt{Spike} inoltre infligge danno, ma solo se il personaggio ci atterra sopra: il campo \texttt{requireLandingFromAbove}, usato anche da \texttt{Spring}, esclude i contatti laterali e dal basso.
+    \item \textbf{Spring}: anche la molla reagisce solo se il personaggio la colpisce dall'alto, e lo lancia verso l'alto. La forza del lancio l'abbiamo regolata provando il gioco.
+    \item \textbf{Goal}: il traguardo di fine atto. Quando il personaggio lo tocca parte un'animazione, al termine della quale \texttt{Level} segnala che il livello è completato.
+\end{itemize}
+
+\subsection{Punteggio e limite di tempo}\label{se:model.score}
+
+Le regole del punteggio seguono la documentazione di Sonic Retro~\cite{sonicretro_scoring_2024}. Un anello raccolto non dà punti subito: al traguardo ogni anello posseduto vale 100 punti. I nemici sconfitti uno dopo l'altro senza toccare terra danno punti crescenti (100, 200 e 500 per i primi tre, 1000 fino al quindicesimo e 10000 dal sedicesimo in poi), e la serie si azzera quando il personaggio atterra. Per accorgersi dell'atterraggio, \texttt{Level} confronta lo stato ``a terra'' del personaggio tra un frame e il successivo. Il bonus di tempo, infine, dipende dal tempo impiegato: vale 50000 punti sotto i 30 secondi, scende a scaglioni man mano che il tempo aumenta e si azzera dai cinque minuti in poi.
+
+Il livello ha anche un limite di dieci minuti: quando scade il personaggio muore e compare la scritta TIME OVER (Figura~\ref{fig:gameover-screen}). Abbiamo scelto di non azzerare il tempo a ogni morte, ma solo quando si riavvia l'atto dal menu di pausa, e di far terminare sempre la partita allo scadere del tempo, anche se restano delle vite.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/game_over.png}
+\caption{La schermata di fine partita, sovrapposta al mondo congelato: GAME OVER all'esaurimento delle vite, TIME OVER allo scadere dei 10 minuti.}
+\label{fig:gameover-screen}
+\end{figure}
+
+% View [start]
+%-------------------------------------------
+\section{View}\label{se:arch.view}
+
+La View, contenuta nel package \texttt{jsonic.view}, non ha riferimenti al Controller né a \texttt{Level} e non chiama metodi che modificano il Model. A ogni frame riceve dal Controller uno \texttt{IRenderSnapshot} con i dati da disegnare e le copie delle liste di entità, e lo trasforma in pixel. Il pannello \texttt{GameView}, anch'esso Singleton, implementa \texttt{IView} ed espone un solo metodo, \texttt{render(snapshot)}, chiamato dal thread del game loop. Lo snapshot viene salvato in un campo \texttt{volatile} e il disegno vero e proprio avviene più tardi in \texttt{paintComponent()}, eseguito dal thread di Swing.
+
+\subsection{Snapshot}\label{se:view.snapshot}
+
+Ogni \texttt{State} (Sezione~\ref{se:arch.controller}) costruisce a ogni frame il proprio snapshot (\texttt{PlayRenderSnapshot}, \texttt{MenuRenderSnapshot}, \texttt{PauseRenderSnapshot}, ...). Tutti implementano l'interfaccia \texttt{IRenderSnapshot} accettata da \texttt{GameView.render()}, e a ogni fase del gioco corrisponde un tipo di snapshot (Figura~\ref{fig:uml-snapshot}). Lo snapshot passa i dati dal thread che lo crea a quello che lo disegna. I suoi campi sono tutti \texttt{final} e le liste che contiene (nemici, oggetti, loop) vengono copiate quando lo snapshot viene creato, così non possono cambiare mentre il thread grafico le scorre: è la soluzione al problema di concorrenza descritto nella Sezione~\ref{ch:proris}. Gli elementi delle liste e il \texttt{Player}, invece, sono gli stessi oggetti del Model. Vengono copiate le liste ma non gli oggetti, quindi durante il disegno i loro valori possono già essere quelli del tick successivo.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/uml_snapshot}
+\caption{Diagramma delle classi dell'interfaccia \texttt{IRenderSnapshot} e delle sue implementazioni nel package \texttt{jsonic.view.snapshot}.}
+\label{fig:uml-snapshot}
+\end{figure}
+
+\subsection{Renderer e catena di disegno}\label{se:view.renderers}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/uml_renderers}
+\caption{Diagramma di classe di \texttt{GameView} e della catena di rendering nel package \texttt{jsonic.view}.}
+\label{fig:uml-renderers}
+\end{figure}
+
+Il disegno della partita è diviso tra più renderer coordinati da \texttt{LevelRenderer}, ognuno dei quali disegna una parte della scena (Figura~\ref{fig:uml-renderers}). \texttt{TileRenderer} disegna lo sfondo del livello e, in modalità debug, ci sovrappone la sagoma fisica di ogni tile, calcolata con la stessa heightmap usata dalla fisica; in questo modo si vede subito se la grafica corrisponde a quello che ``sente'' il personaggio. \texttt{LoopRenderer} fa lo stesso con le circonferenze dei loop. \texttt{HUDRenderer} disegna anelli, punteggio, vite e tempo usando sprite ritagliati dai fogli del gioco originale invece di un font di sistema, per ottenere lo stesso aspetto dell'HUD originale. Le altre schermate (menu, pausa, game over, livello completato, introduzione dell'atto) hanno ognuna il proprio renderer, scelto da \texttt{GameView} in base al tipo di snapshot. I quattro renderer che disegnano sopra il livello riusano le istanze di \texttt{LevelRenderer} e \texttt{HUDRenderer} di \texttt{GameView}, senza ricaricare le immagini.
+
+Oltre a scegliere lo sprite in base allo stato del personaggio, \texttt{PlayerRenderer} applica due correzioni solo grafiche, che non modificano la fisica. La prima ruota gradualmente lo sprite verso l'angolo del terreno, arrotondato a multipli di 45° come nel gioco originale~\cite{spg_2024}, invece di farlo scattare subito alla nuova inclinazione. La seconda riduce i piccoli scatti verticali quando il personaggio passa su un gradino, ad esempio tra una tile piena e una alta tre quarti. A ogni frame confronta lo spostamento verticale reale con quello previsto dal movimento lungo la superficie. Se coincidono, come su una rampa o in un loop, non corregge nulla; altrimenti la differenza viene assorbita e poi ridotta a zero nei frame successivi, così il personaggio sembra scivolare sul gradino invece di saltarci sopra.
+
+Anche la velocità delle animazioni di corsa, salto e rotolamento segue il gioco originale. La durata di ogni fotogramma parte da un valore diverso per ogni animazione e diminuisce in modo lineare con la velocità del personaggio fino ad arrivare a zero, secondo la formula riportata dalla guida~\cite{spg_2024}. Abbiamo invece tralasciato due dettagli dell'animazione originale, perché complicavano il codice senza un vero miglioramento visivo: il cambio di ordine dei fotogrammi del rotolamento oltre una certa velocità (la velocità dell'animazione resta comunque corretta) e la durata variabile dell'animazione di spinta, che da noi è fissa perché è una posa secondaria e si vede raramente a lungo.
+
+\subsection{Sprite di oggetti e nemici}\label{se:view.sprites}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/uml_binders}
+\caption{Diagramma delle classi di \texttt{ItemView}, \texttt{EnemyView} e dei rispettivi binder Singleton.}
+\label{fig:uml-binders}
+\end{figure}
+
+Lo sprite di ogni oggetto e nemico non si trova nel Model ma in una View dedicata al suo tipo (\texttt{RingView}, \texttt{MotobugView}, ...), caricata una sola volta e condivisa da tutti gli oggetti di quel tipo (Figura~\ref{fig:uml-binders}). Ad esempio, \texttt{ItemViewBinder} associa la stessa istanza di \texttt{RingView} sia a \texttt{Ring} sia a \texttt{ScatteredRing}. I due binder \texttt{ItemViewBinder} ed \texttt{EnemyViewBinder}, anch'essi Singleton, associano ogni classe alla sua View tramite l'oggetto \texttt{Class}, e \texttt{ItemRenderer} ed \texttt{EnemyRenderer} si limitano a cercare la View giusta e a farle disegnare l'oggetto. Questa scelta non è stata fatta per le prestazioni (anche con circa 170 oggetti che caricavano ognuno il proprio sprite il costo era trascurabile), ma per l'architettura: prima di questa modifica il Model usava \texttt{BufferedImage} e \texttt{ImageIO}, in contrasto con l'assenza di dipendenze grafiche descritta nella Sezione~\ref{se:arch.model}.
+
+Il personaggio fa eccezione: non ha una View dedicata né un binder, e \texttt{PlayerRenderer} ritaglia ogni posa da un unico foglio sprite usando coordinate in pixel scritte a mano (\texttt{BufferedImage.getSubimage()}). Un oggetto o un nemico ha poche pose, spesso una sola, mentre il personaggio ne ha diverse decine (corsa, salto, rotolamento, frenata, bilico, attesa, ...). Usare lo stesso schema avrebbe significato creare molti file e classi per un personaggio di cui esiste una sola istanza, senza il vantaggio della condivisione che giustifica i binder. Lo svantaggio è che i ritagli a coordinate fisse vanno corretti a mano se il foglio sprite cambia.
+
+Questa separazione ha però un limite. Le View leggono direttamente gli oggetti \texttt{Item} ed \texttt{Enemy} del Model e, quando serve uno stato particolare, li convertono al loro tipo concreto (ad esempio \texttt{GoalView} legge \texttt{Goal.isShowingRobotnik()}), invece di ricevere solo valori semplici già estratti. Quella soluzione sarebbe più pulita, ma poco pratica con oggetti così diversi tra loro (un fiore senza stato, un \texttt{Goal} con un timer di rotazione, una \texttt{Spring} con un timer di estensione, un \texttt{BuzzBomber} con due sprite di effetti). La direzione della dipendenza resta comunque quella corretta per MVC, perché è la View a conoscere il Model e non il contrario (Sezione~\ref{ch:arch}).
+
+\subsection{Testo e font}\label{se:view.fonts}
+
+Per il testo a schermo usiamo due tecniche diverse. Le scritte che vengono dal gioco originale (i contatori dell'HUD, GAME OVER e TIME OVER, il riepilogo dei risultati) sono sprite ritagliati dai fogli originali, perché il font dell'HUD non ha un equivalente tra i font di sistema. Il testo che nell'originale non esiste (le voci dei menu, il messaggio ``premi invio'' a fine livello, gli indicatori di FPS e posizione in modalità debug) usa invece un font dedicato (\texttt{font.otf}), caricato una sola volta dalla classe \texttt{Fonts} e usato da tutti i renderer, così l'interfaccia ha un aspetto uniforme. Per renderlo leggibile sopra lo sfondo, \texttt{Fonts} disegna anche un contorno nero lungo il profilo di ogni lettera (\texttt{GlyphVector.getOutline()}). Abbiamo scelto questo metodo perché quello più semplice, cioè disegnare il testo in nero più volte spostato di qualche pixel, produce un bordo irregolare sulle lettere curve o diagonali. Le lettere vengono disegnate una alla volta con una spaziatura fissa, per compensare la spaziatura irregolare del font a queste dimensioni. Le scritte più piccole della modalità debug, vicino al personaggio e sui loop, usano infine un font monospazio di sistema, più leggibile a dimensioni così ridotte.
+
+\subsection{Audio}\label{se:view.audio}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/uml_audio}
+\caption{Diagramma delle classi del sottosistema audio e inversione delle dipendenze tra Model e View.}
+\label{fig:uml-audio}
+\end{figure}
+
+\texttt{AudioManager} gestisce il caricamento e la riproduzione di tutti i suoni con la libreria standard \texttt{javax.sound.sampled}, senza librerie esterne. Gli effetti sonori brevi (salto, anelli, danno, nemico sconfitto, ...) vengono decodificati una volta sola e tenuti in memoria. Ogni riproduzione apre però un \texttt{Clip} separato, così due effetti uguali a pochi frame di distanza, ad esempio due anelli raccolti quasi insieme, non si interrompono a vicenda. L'apertura della linea audio (\texttt{AudioSystem.getClip()} e \texttt{clip.open()}) avviene su thread separati e non sul thread del game loop, per il motivo descritto nella Sezione~\ref{ch:proris}. La musica, invece, usa un solo \texttt{Clip} in loop, che viene sostituito quando cambia la traccia.
+
+Musica ed effetti si possono disattivare insieme dal menu di pausa (requisito~\ref{req:audio}). \texttt{AudioManager} controlla un flag \texttt{muted} all'inizio di ogni metodo di riproduzione e ricorda l'ultima traccia richiesta, che alla riattivazione riparte dall'inizio; per una musica di sottofondo in loop questa semplificazione è sufficiente. Il Model non dipende da \texttt{AudioManager} (Figura~\ref{fig:uml-audio}), perché entrambe le interfacce audio sono definite nel Model stesso. \texttt{ISoundEmitter} è implementata da \texttt{Level}, a cui \texttt{Player}, \texttt{Goal} e \texttt{Spring} richiedono gli effetti sonori. \texttt{IAudioPlayer} è implementata nella View da \texttt{AudioPlayerAdapter}, un adattatore che richiama i metodi statici di \texttt{AudioManager}; lo crea \texttt{ControllerForModel}, che lo passa al \texttt{Level} quando lo costruisce. Il Controller invece, che può conoscere la View, usa \texttt{AudioManager} direttamente per l'audio del menu e per la disattivazione (\texttt{MenuState}, \texttt{PauseState}).
+
+% Controller [start]
+%-------------------------------------------
+\section{Controller}\label{se:arch.controller}
+
+Il Controller, contenuto nel package \texttt{jsonic.controller}, coordina l'esecuzione del gioco senza contenerne la logica: legge l'input, chiede al Model di aggiornarsi, aggiorna la telecamera e chiede alla View di disegnare il risultato. È diviso in tre Singleton, ognuno con la propria interfaccia, come descritto nella Sezione~\ref{ch:arch} (Figura~\ref{fig:uml-controller}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/uml_controller}
+\caption{Diagramma delle classi del Controller: i tre Singleton, il game loop, l'input e la telecamera.}
+\label{fig:uml-controller}
+\end{figure}
+
+\texttt{GameEngine} è il punto di ingresso dell'applicazione e gestisce il game loop. \texttt{GameLoop} gira su un thread dedicato e, usando un accumulatore di tempo, chiama \texttt{GameEngine.onTick()} sessanta volte al secondo con un passo fisso, indipendentemente dal tempo richiesto dal disegno di un frame. Se il gioco resta indietro, esegue più tick di seguito per recuperare, fino a un massimo di 5 per iterazione. Il ritardo oltre questo limite viene scartato: su un computer troppo lento il gioco rallenta, invece di accelerare in seguito per recuperare il tempo perso. \texttt{onTick()} legge l'input, aggiorna lo stato di gioco corrente e la telecamera e chiede alla View di disegnare. Gli ultimi tre passi sono delegati a \texttt{ControllerForView}, che a sua volta usa \texttt{ControllerForModel} per tutto quello che riguarda il Model.
+
+\texttt{ControllerForModel} possiede il \texttt{Level} attivo e il relativo \texttt{LevelConfig}, lo ricrea da zero quando dal menu si sceglie un altro livello ed è l'unico punto da cui il resto del Controller lo ottiene. Il metodo \texttt{getLevel()} restituisce direttamente la classe \texttt{Level}, senza un'altra interfaccia, perché il Controller può conoscere il Model e non c'è nessuna dipendenza da invertire. \texttt{ControllerForView} possiede invece la telecamera e la macchina a stati che rappresenta le fasi del gioco (menu, introduzione dell'atto, partita, pausa, game over, livello completato). \texttt{StateManager} tiene lo stato corrente e gestisce i cambi di stato, mentre ogni sottoclasse di \texttt{State} si occupa dell'aggiornamento e dello snapshot della propria fase (Figura~\ref{fig:uml-states}). Gli stati non conoscono le classi concrete del Controller ma solo le interfacce \texttt{IControllerForModel} e \texttt{IControllerForView}, che contengono soltanto i metodi di cui uno stato ha bisogno.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/uml_states}
+\caption{Diagramma delle classi della macchina a stati del Controller (package \texttt{jsonic.controller.state}).}
+\label{fig:uml-states}
+\end{figure}
+
+\subsection{Input}\label{se:controller.input}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/uml_input_seq}
+\caption{Diagramma di sequenza di un tick: l'input arriva sul thread degli eventi di Swing (EDT), aggiornamento e snapshot avvengono sul thread del game loop, il disegno di nuovo sull'EDT.}
+\label{fig:uml-input-seq}
+\end{figure}
+
+L'input è gestito interamente dal Controller (Figura~\ref{fig:uml-input-seq}). Swing richiede che i componenti grafici vengano creati sul suo thread degli eventi (EDT), quindi \texttt{Main} esegue \texttt{GameEngine.start()} tramite \texttt{SwingUtilities.invokeLater()}. Il metodo \texttt{start()} crea la finestra (\texttt{GameWindow}) e registra \texttt{InputHandler} come \texttt{KeyListener} sul pannello \texttt{GameView}. È l'unico metodo in cui il Controller usa direttamente componenti Swing della View, e l'ascoltatore va registrato sul pannello perché solo il componente che ha il focus riceve gli eventi della tastiera. Il tasto F11 (schermo intero) è un comando della finestra e non del gioco, quindi ha un \texttt{KeyAdapter} separato che chiama direttamente \texttt{toggleFullscreen()} di \texttt{GameWindow}.
+
+\texttt{InputHandler} riceve gli eventi della tastiera sull'EDT, mentre \texttt{GameEngine.onTick()} li legge una volta per frame sotto forma di \texttt{InputSnapshot} immutabile. I tasti di movimento sono flag continui, veri finché il tasto resta premuto. I tasti che causano un'azione singola (invio, esc, il tasto di debug, su e giù nel menu, M per l'audio) sono invece eventi ``appena premuti'': restano veri per un solo frame, perché \texttt{snapshot()} li azzera subito dopo averli copiati, e così una pressione non viene contata più volte. I metodi che ricevono gli eventi e \texttt{snapshot()} sono \texttt{synchronized}, in modo che un tasto premuto proprio durante la copia non vada perso.
+
+Infine \texttt{Camera} calcola a ogni frame la posizione della visuale, leggendo la posizione del personaggio tramite l'interfaccia \texttt{ICameraTarget}. In orizzontale la telecamera segue il personaggio senza ritardo. In verticale segue invece un punto invisibile (\texttt{trackerY}) con una zona morta, che si sposta solo quando il personaggio se ne allontana oltre una certa soglia: così i piccoli salti e i dislivelli non fanno muovere la visuale, mentre i movimenti più ampi vengono seguiti subito. Quando il personaggio da fermo guarda in alto o si accovaccia, la visuale scorre (\emph{panning}) in quella direzione e torna gradualmente al centro quando il tasto viene rilasciato. Lo scorrimento lascia sempre un tile di margine. Guardando in alto, il bordo inferiore della visuale resta un tile sotto i piedi del personaggio; accovacciandosi, il bordo superiore scende fino a un tile sopra il personaggio, ma si ferma comunque un tile prima del fondo del livello.
+
+Questa telecamera è una versione semplificata di quella descritta dalla guida, che usa bordi di scorrimento fissi e un ``vertical focus'' che dipende dalla direzione dello sguardo, ed è stata regolata provando il gioco, a differenza della fisica del personaggio. La sola zona morta non bastava in due casi. Il primo è il lancio di una molla, in cui il personaggio saliva più velocemente della telecamera: ora la telecamera recupera il ritardo almeno alla stessa velocità verticale del personaggio. Il secondo è la caduta dopo la morte, in cui il personaggio deve uscire dallo schermo: per questo la telecamera smette di seguirlo finché \texttt{target.isDying()} restituisce vero.
+
+% Controller [end]
+%-------------------------------------------
+% Problemi Riscontrati [start]
+%-------------------------------------------
+\section{Problemi Riscontrati}\label{ch:proris}
+
+Di seguito sono descritti i principali problemi incontrati durante lo sviluppo, con la loro causa e la soluzione adottata.
+
+\begin{itemize}
+    \item \textbf{Composizione delle rampe nella mappa:} la Sonic Physics Guide descrive come si comporta il personaggio su una rampa, ma non come disporre le tile nella mappa per ottenerla. Provando la fisica rampa per rampa sul livello di test ci siamo accorti che le tile a 22,5° devono condividere la heightmap su due tile affiancate della stessa riga, a partire da una colonna pari. Se la coppia è spostata di una colonna si forma un gradino che a schermo non si vede, ma che basta a far accelerare il personaggio in modo innaturale. All'inizio avevamo previsto anche tile a 45° e 67,5°, da disporre invece in diagonale, ma le abbiamo rimosse perché nessuna mappa le usava più. Più che un problema di implementazione è stato un problema di convenzione: una volta capita la regola, applicarla è stato semplice.
+    \item \textbf{Falso rilevamento di ostacoli su terreno continuo:} all'inizio il metodo che ferma il personaggio contro un muro (\texttt{checkGroundObstacle()}) distingueva un muro dal terreno solo confrontando l'angolo della superficie trovata con quello attuale. Però una tile piena ha angolo 0° sia quando è pavimento sia quando è parete, quindi il personaggio si fermava di colpo su un pavimento piatto appena la sonda arrivava al bordo della tile successiva. Abbiamo sostituito il confronto degli angoli con un controllo sull'altezza (\texttt{checkObstacleAt()}): la colonna successiva è un ostacolo solo se è molto più alta di un normale gradino, mentre i dislivelli più piccoli sono lasciati al sensore di terra. All'inizio la soglia era troppo bassa per le tile ad altezza parziale, perché due tile affiancate possono differire di tre quarti di tile, e l'abbiamo portata a una tile intera. Lo stesso problema aveva anche altre due cause. Atterrando da un salto o da un rotolamento, la posizione veniva calcolata con il raggio ridotto di quelle pose; al frame successivo il raggio tornava normale senza aggiornare la posizione, i piedi finivano dentro il terreno e scattava lo stesso falso rilevamento. L'abbiamo risolto chiamando \texttt{updatePhysicsGeometry()} prima di calcolare la posizione di atterraggio. Inoltre il controllo dei muri in aria (\texttt{checkWalls()}) non distingue un gradino da un muro e, se scattava nello stesso frame dell'atterraggio, azzerava la velocità orizzontale che l'atterraggio usa come velocità lungo la superficie. Ora, nel frame in cui il personaggio tocca terra, \texttt{airUpdate()} salta questo controllo e lascia gli ostacoli al sensore di terra, che tollera i gradini.
+    \item \textbf{Nessun danno restando fermi su una Spike:} la hitbox per oggetti e nemici è più piccola del raggio con cui il personaggio appoggia i piedi a terra (Sezione~\ref{se:model.hitbox}). Su un ostacolo solido e dannoso come la \texttt{Spike} restavano quindi alcuni pixel di distanza, e il personaggio fermo sopra di essa non veniva colpito. Non volevamo spostare l'area della \texttt{Spike}, che deve corrispondere al disegno, quindi per gli oggetti che richiedono un atterraggio dall'alto (\texttt{requireLandingFromAbove}) usiamo il raggio fisico del personaggio (\texttt{currentRadiusY}), allungato di 2 pixel sotto i piedi, perché \texttt{Rectangle.intersects()} non considera in collisione due rettangoli che si toccano solo sul bordo.
+    \item \textbf{Inquadratura della telecamera al respawn:} il metodo \texttt{snapToTarget()}, che all'inizio del livello e dopo ogni respawn porta subito la telecamera sul personaggio, sottraeva l'intera altezza dello schermo invece della metà. Era una sola costante sbagliata, ma per una frazione di secondo il personaggio compariva quasi fuori dallo schermo, prima che la telecamera lo raggiungesse, cioè proprio quello che il metodo doveva evitare.
+    \item \textbf{Accesso concorrente allo stato del Model dal thread grafico:} lo snapshot dovrebbe essere immutabile, ma all'inizio conteneva le stesse liste di nemici e oggetti di \texttt{Level}, che il game loop modifica a ogni tick (nemici sconfitti, oggetti raccolti, nuovi oggetti creati durante la partita). Il thread di Swing, che disegna lo snapshot in un secondo momento, poteva quindi scorrere una lista proprio mentre il game loop la modificava, causando una \texttt{ConcurrentModificationException}, che si verificava soprattutto subito dopo aver sconfitto un nemico. La soluzione è stata copiare le liste (\texttt{new ArrayList<>(...)}) quando lo snapshot viene creato: così il game loop può modificare le liste di \texttt{Level} senza toccare quelle che la View sta disegnando.
+    \item \textbf{Immagine del livello assente a schermo intero:} solo a schermo intero, oltre una certa distanza, l'immagine del livello smetteva di essere disegnata e restava visibile solo lo sfondo. Il motivo era la larghezza dell'immagine, 9088 pixel, maggiore del limite sulla dimensione delle texture imposto da alcune pipeline grafiche accelerate (di solito 4096 o 8192 pixel). In finestra il problema non compariva perché il disegno passa da un percorso software, mentre a schermo intero si usa quello accelerato e il limite viene raggiunto. Abbiamo risolto dividendo l'immagine in blocchi più piccoli al primo utilizzo e disegnando solo quelli visibili.
+    \item \textbf{Singleton mai inizializzato per uno sprite mancante:} quando abbiamo spostato gli sprite di oggetti e nemici nella View (Sezione~\ref{se:view.sprites}), le immagini venivano caricate direttamente nel costruttore del Singleton \texttt{ItemViewBinder}. Se anche un solo file mancava o non era leggibile, l'eccezione interrompeva il costruttore prima che il campo statico \texttt{instance} venisse assegnato. Di conseguenza \texttt{getInstance()} trovava sempre \texttt{instance == null} e ricreava il binder a ogni chiamata, cioè sessanta volte al secondo, ricaricando dal disco gli sprite di tutti gli oggetti e rallentando molto il gioco. Ora ogni View viene creata dal metodo \texttt{register()} dentro un blocco \texttt{try-catch}, così un errore su uno sprite resta isolato e non impedisce la creazione del Singleton né il disegno degli altri oggetti.
+    \item \textbf{Scatti del gioco alla riproduzione di un effetto sonoro:} raccogliere un anello o sconfiggere un nemico, cioè gli eventi più frequenti, causava un piccolo blocco del gioco. Il motivo è che aprire una linea audio (\texttt{AudioSystem.getClip()}) richiede al sistema operativo un tempo non trascurabile, e questa operazione avveniva sul thread del game loop. Abbiamo spostato l'apertura della linea su thread separati, così il game loop si limita a leggere i dati audio già in memoria.
+    \item \textbf{Cambio di metà instabile nei loop:} nella prima versione la metà attiva veniva scelta confrontando l'angolo corrente con i 180°, ma così il passaggio da 360° a 0° alla fine del giro veniva scambiato per un secondo attraversamento (il funzionamento corretto è descritto nella Sezione~\ref{se:model.terrain}). C'era poi un secondo problema: nell'istante dell'attraversamento la metà attiva smetteva di trovare la superficie, e il personaggio si staccava da terra per un frame. L'abbiamo risolto allungando ogni metà di 12° (\texttt{SWITCH\_MARGIN\_DEG}), ma solo vicino al punto di cambio in alto e non vicino al pavimento.
+    \item \textbf{Attraversamento di un semi-loop ad alta velocità:} il sensore usato quando il personaggio è a terra (\texttt{footSensor()}) cerca la superficie entro una distanza fissa dai piedi. Nei controlli in aria questa distanza era già proporzionale alla velocità, per non perdere una superficie che si avvicina velocemente, come l'ingresso di un loop. A terra invece era fissa, e ad alta velocità su un semi-loop lo spostamento in un frame poteva superarla, così il personaggio attraversava la rampa invece di seguirne la curva. Abbiamo quindi reso proporzionale alla velocità anche questa distanza, ma solo nella parte sopra la linea dei piedi, dentro il corpo del personaggio, e non in quella sotto i piedi (\texttt{SENSOR\_LOOK\_DOWN}). Allungando anche quest'ultima, il personaggio che supera di corsa il bordo di un dislivello si sarebbe agganciato al terreno più in basso invece di cadere. Un secondo problema, indipendente dalla velocità, riguardava la rampa all'ingresso dei loop. Su una coppia di tile a 22,5° l'altezza varia di quasi una tile intera, e in alcuni punti la distanza fissa sotto i piedi era troppo corta di pochi pixel, così il personaggio si staccava da terra per un istante. Portarla a una tile intera ha risolto il problema senza reintrodurre quello precedente, perché è un aumento piccolo e non dipende dalla velocità.
+\end{itemize}
+
+% Problemi Riscontrati [end]
+%-------------------------------------------
+%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Progetto [end]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Conclusioni e sviluppi futuri [start]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Conclusioni e sviluppi futuri}\label{ch:conc}
+
+Il banco di prova principale di \emph{Sonic The Hedgehog Java} è stata la fedeltà di una fisica notoriamente difficile da riprodurre. Dedicare tutta la prima fase del progetto alla fisica del personaggio, verificandola prima di aggiungere qualsiasi altro contenuto, si è rivelato decisivo: la maggior parte dei problemi più difficili, come la composizione delle rampe e il falso rilevamento degli ostacoli, riguardava proprio la fisica, e sarebbe stata molto più difficile da isolare con nemici, oggetti e livelli già in sviluppo.
+
+L'architettura MVC, e in particolare l'uso di interfacce tra il Model e il resto del sistema (soprattutto \texttt{IPhysicsWorld}), permette di verificare il personaggio da solo, senza avviare l'intera applicazione. La divisione del Controller in tre Singleton (\texttt{GameEngine}, \texttt{ControllerForModel}, \texttt{ControllerForView}), fatta in un secondo momento, non era necessaria per il funzionamento del gioco, ma ha reso più chiaro quali informazioni passano tra i moduli e quindi più leggibile il codice.
+
+Alcuni problemi, in particolare l'immagine del livello che spariva a schermo intero (Sezione~\ref{ch:proris}), ci hanno mostrato i limiti delle librerie grafiche standard di Java con immagini molto grandi, e che il comportamento di una libreria può cambiare in base alla configurazione grafica (schermo intero o finestra, disegno accelerato o software).
+
+Restando nella stessa architettura data-driven già adottata per il livello attuale, gli sviluppi futuri più naturali sono:
+\begin{itemize}
+    \item \textbf{Nuovi livelli}: aggiungere un secondo atto, oltre al livello di test già presente, richiede solo una nuova mappa CSV e un nuovo \texttt{LevelConfig} in \texttt{LevelRegistry}, senza modificare il motore.
+    \item \textbf{Nuovi nemici e oggetti}: le gerarchie \texttt{Enemy} e \texttt{Item} si estendono con nuove sottoclassi. Un nuovo nemico richiede la sua logica di movimento, una View con i suoi sprite registrata in \texttt{EnemyViewBinder} e un marcatore di spawn in \texttt{TileID}.
+    \item \textbf{Nuovi personaggi giocabili}: \texttt{Player} estende una classe base \texttt{Entity} che contiene solo la posizione nel mondo, quindi è già predisposto per un secondo personaggio (ad esempio Tails) con una fisica propria, che al momento non è implementato.
+    \item \textbf{Persistenza}: salvataggio del punteggio migliore o di una selezione di livello persistente tra un avvio e l'altro dell'applicazione, oggi assente.
+    \item \textbf{Riordino del foglio sprite del personaggio}: tutte le immagini vengono da The Spriters Resource e le abbiamo ritagliate e adattate a mano. Per oggetti e nemici abbiamo creato un file ordinato per ogni tipo, mentre per il personaggio usiamo ancora il foglio originale, con le pose ritagliate a coordinate fisse in \texttt{PlayerRenderer} (Sezione~\ref{se:view.sprites}). Una soluzione più pulita, rimandata per mancanza di tempo, sarebbe creare un foglio dedicato con celle tutte uguali, a cui accedere per indice invece che per coordinate.
+\end{itemize}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Conclusioni e sviluppi futuri [end]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Bibliografia e Sitografia [start]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\bibliographystyle{plain}
+\bibliography{bibliografia}
+% inserire i riferimenti bibliografici nel file 'bibliografia.bib'
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%     Bibliografia e Sitografia [end]     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\end{document}
