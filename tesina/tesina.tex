@@ -80,7 +80,7 @@
 
 	\vfill
 	\raggedright
-	\small{Data ultimo aggiornamento: \today}
+	\small{Data ultimo aggiornamento: dicembre 2026}
 \end{titlepage}
 \restoregeometry
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -482,7 +482,7 @@ Il \texttt{Player} legge la geometria quasi sempre tramite il metodo \texttt{cas
 
 I loop, completi o parziali (semi-loop), non sono fatti con le tile, perché una heightmap ha una sola altezza per colonna e non può descrivere una superficie verticale o capovolta. La classe \texttt{LoopRegion} li rappresenta come circonferenze, e l'intersezione con il raggio di un sensore viene calcolata geometricamente. \texttt{Level} interroga sia la mappa sia le \texttt{LoopRegion} e restituisce al \texttt{Player} la superficie trovata per prima, quindi per il \texttt{Player} un loop è una superficie come le altre.
 
-Un loop completo (\texttt{FullLoop}) è formato da due semicirconferenze di 180°: quella destra va dal pavimento al soffitto, quella sinistra dal soffitto al pavimento (Figura~\ref{fig:debug-quadranti}b--d). In ogni istante solo una delle due è solida. L'idea è la stessa del \emph{Layer Switcher} descritto nella Sonic Physics Guide~\cite{spg_2024}, applicata a due semicerchi invece che a due livelli di tile. Il metodo \texttt{updateLoopSwitches()} cambia la metà attiva solo quando l'angolo del personaggio, a terra sul loop, passa davvero per i 180°. Un semplice confronto con i 180° non basterebbe: alla fine di un giro l'angolo passa da circa 360° a poco più di 0°, quindi torna sotto i 180° senza aver attraversato il punto più alto, e il cambio scatterebbe nel momento sbagliato. In quel caso, tornando indietro subito dopo il giro, il personaggio risalirebbe dal lato sbagliato. Quando il personaggio entra nel loop, la metà iniziale viene scelta in base all'angolo della rampa d'ingresso, così il loop funziona anche entrando dal lato opposto. Se invece il personaggio salta direttamente sull'altra metà senza arrivarci da terra, cade attraverso il loop, perché quella metà non è ancora solida. Come il cambio di layer a cui si ispira, anche il cambio di metà è pensato per chi percorre il loop restando a terra.
+Un loop completo (\texttt{FullLoop}) è formato da due semicirconferenze di 180°: quella destra va dal pavimento al soffitto, quella sinistra dal soffitto al pavimento (Figura~\ref{fig:debug-quadranti}b--d). In ogni istante solo una delle due è solida. Il metodo \texttt{updateLoopSwitches()} cambia la metà attiva solo quando l'angolo del personaggio, a terra sul loop, passa davvero per i 180°. Un semplice confronto con i 180° non basterebbe: alla fine di un giro l'angolo passa da circa 360° a poco più di 0°, quindi torna sotto i 180° senza aver attraversato il punto più alto, e il cambio scatterebbe nel momento sbagliato. In quel caso, tornando indietro subito dopo il giro, il personaggio risalirebbe dal lato sbagliato. Quando il personaggio entra nel loop, la metà iniziale viene scelta in base all'angolo della rampa d'ingresso, così il loop funziona anche entrando dal lato opposto. Se invece il personaggio salta direttamente sull'altra metà senza arrivarci da terra, cade attraverso il loop, perché quella metà non è ancora solida. Il meccanismo è quindi pensato per chi percorre il loop restando a terra.
 
 \subsection{Nemici}\label{se:model.enemies}
 
