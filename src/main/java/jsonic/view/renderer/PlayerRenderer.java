@@ -26,7 +26,7 @@ public class PlayerRenderer {
     // animation constants
     private final int BORED_THRESHOLD = 300;
     private final int BORED_FRAME_DURATION = 25;
-    // disasm (Sonic_Animate): held ticks = max(0, N - |speed|) in native px/frame, so both
+    // SPG (Animations): held ticks = max(0, N - |speed|) in native px/frame, so both
     // cycles speed up with ground speed instead of a fixed interval; N differs per animation
     private final float RUN_ANIM_MAX_NATIVE = 8f;
     private final float ROLL_JUMP_ANIM_MAX_NATIVE = 4f;

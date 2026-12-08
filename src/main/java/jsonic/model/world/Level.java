@@ -77,17 +77,17 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
     private int score = 0;
     private int timeFrames = 0; // counts up while playing; @60fps, see getTimeFrames()
 
-    // Scoring verified against the real Sonic 1 disassembly (sonicretro/s1disasm) - see tesina for sources.
-    private static final int RING_BONUS_PER_RING = 100; // end-of-act ring tally; a ring picked up mid-level scores 0 directly (Rings.asm never calls AddPoints)
+    // Scoring as in the original Sonic 1 (see tesina for the source).
+    private static final int RING_BONUS_PER_RING = 100; // end-of-act ring tally; a ring picked up mid-level gives no points by itself
 
-    // Airborne combo chain (ReactToItem.asm's React_BadnikHit), not a flat value per enemy; resets on landing.
+    // Airborne combo chain, not a flat value per enemy; resets on landing.
     private static final int[] ENEMY_COMBO_POINTS = {100, 200, 500, 1000}; // 1st, 2nd, 3rd, 4th-15th
     private static final int ENEMY_COMBO_MEGA_COUNT = 16;
     private static final int ENEMY_COMBO_MEGA_POINTS = 10000;
     private int enemyComboCount = 0;
     private boolean wasOnGroundForCombo = true;
 
-    // Time bonus at goal touch, 15s buckets from 0:00 (0D Signpost.asm's TimeBonuses); 0 past 5:00.
+    // Time bonus at goal touch, looked up in 15s steps from 0:00; 0 from 5:00.
     private static final int[] TIME_BONUS_TABLE = {
         50000, 50000, 10000, 5000,  // 0:00-0:59
          4000,  4000,  3000, 3000,  // 1:00-1:59
@@ -761,7 +761,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
      * ring-loss scatter. Capped rather than spawning exactly `count` so a
      * player carrying, say, 40 rings doesn't launch 40 objects at once.
      */
-    private static final int SCATTER_MAX_RINGS = 32; // Sonic_LoseRings' own cap (s1disasm)
+    private static final int SCATTER_MAX_RINGS = 32; // at most 32 rings scattered, as in the SPG (Ring Loss)
     private static final float SCATTER_SPEED = 5f * GameConstants.SCALE;
 
     private void scatterRings(int count) {
@@ -809,7 +809,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         audio.playJingle(name);
     }
 
-    /** Sonic 1's own time bonus table (TimeBonuses in 0D Signpost.asm): the faster the act, the bigger the bonus. */
+    /** Sonic 1's time bonus table: the faster the act, the bigger the bonus. */
     private int timeBonus() {
         int index = (timeFrames / 60) / 15; // 15-second buckets
         if (index >= TIME_BONUS_TABLE.length) return 0; // NoTimeBonus: 5:00+
