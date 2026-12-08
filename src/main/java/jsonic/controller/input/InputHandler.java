@@ -15,20 +15,20 @@ import jsonic.model.input.InputSnapshot;
 public class InputHandler implements KeyListener {
 
     // continuous-state flags (movement)
-    private volatile boolean spacePressed;
-    private volatile boolean leftPressed;
-    private volatile boolean rightPressed;
-    private volatile boolean upPressed;
-    private volatile boolean downPressed;
+    private boolean spacePressed;
+    private boolean leftPressed;
+    private boolean rightPressed;
+    private boolean upPressed;
+    private boolean downPressed;
 
     // event flags (ui transitions)
     // Reset by snapshot() immediately after copying, not by keyReleased.
-    private volatile boolean escapePressed;
-    private volatile boolean enterPressed;
-    private volatile boolean debugPressed;
-    private volatile boolean mutePressed;
-    private volatile boolean upJustPressedFlag;
-    private volatile boolean downJustPressedFlag;
+    private boolean escapePressed;
+    private boolean enterPressed;
+    private boolean debugPressed;
+    private boolean mutePressed;
+    private boolean upJustPressedFlag;
+    private boolean downJustPressedFlag;
 
     // keylistener — awt thread
 
@@ -36,7 +36,7 @@ public class InputHandler implements KeyListener {
     public void keyTyped(KeyEvent e) {}
 
     @Override
-    public void keyPressed(KeyEvent e) {
+    public synchronized void keyPressed(KeyEvent e) {
         int code = e.getKeyCode();
         if (code == KeyEvent.VK_SPACE) spacePressed = true;
         if (code == KeyEvent.VK_A || code == KeyEvent.VK_LEFT) leftPressed = true;
@@ -60,7 +60,7 @@ public class InputHandler implements KeyListener {
     }
 
     @Override
-    public void keyReleased(KeyEvent e) {
+    public synchronized void keyReleased(KeyEvent e) {
         int code = e.getKeyCode();
         if (code == KeyEvent.VK_SPACE) spacePressed = false;
         if (code == KeyEvent.VK_A || code == KeyEvent.VK_LEFT) leftPressed = false;
@@ -74,10 +74,11 @@ public class InputHandler implements KeyListener {
 
     /**
      * Builds an immutable snapshot and consumes the event flags right
-     * after. Called exactly once per frame from the game loop thread, so
-     * this copy-then-consume sequence needs no explicit synchronisation.
+     * after. Called once per frame from the game loop thread, while the key
+     * methods above run on the EDT: all three are synchronized, so a key
+     * pressed in the middle of this copy-then-consume step is never lost.
      */
-    public InputSnapshot snapshot() {
+    public synchronized InputSnapshot snapshot() {
         InputSnapshot snap = new InputSnapshot(
             spacePressed,
             leftPressed,

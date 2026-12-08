@@ -53,7 +53,9 @@ public class GameView extends JPanel implements IView {
         IRenderSnapshot snapshot = currentSnapshot;
         if (snapshot == null) return;
 
-        Graphics2D g2 = (Graphics2D) g;
+        // a copy, so the translate/scale/clip below and dispose() at the end never touch the
+        // Graphics that Swing passed in and still owns
+        Graphics2D g2 = (Graphics2D) g.create();
         applyRenderingHints(g2);
 
         // Fixed logical resolution scaled to fit the panel's actual size,

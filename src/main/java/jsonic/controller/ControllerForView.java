@@ -30,14 +30,7 @@ public class ControllerForView implements IControllerForView {
 
     // private methods
     private void applyCameraWorldDimensions(LevelConfig config) {
-        if (config.backgroundImage != null) {
-            camera.setWorldDimensions(
-                config.backgroundImage.getWidth() * GameConstants.SCALE,
-                config.backgroundImage.getHeight() * GameConstants.SCALE
-            );
-        } else {
-            camera.setWorldDimensions(GameConstants.WORLD_WIDTH, GameConstants.WORLD_HEIGHT);
-        }
+        camera.setWorldDimensions(config.worldWidth, config.worldHeight);
     }
 
     // instance methods

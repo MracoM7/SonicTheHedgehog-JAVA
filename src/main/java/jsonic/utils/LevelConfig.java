@@ -1,9 +1,11 @@
 package jsonic.utils;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Iterator;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 
 /** Everything one level needs: its map, art, music and spawn point. See LevelRegistry for the actual instances. */
 public final class LevelConfig {
@@ -13,7 +15,13 @@ public final class LevelConfig {
     public final String displayName;
 
     public final String mapCsvPath;
-    public final BufferedImage backgroundImage;
+    // the level's background art: only its path lives here, the image itself is loaded and
+    // drawn by the View (TileRenderer), so nothing the Model touches holds graphics objects
+    public final String backgroundImagePath;
+    // world size in pixels: the background art's own size scaled up, read from the image file
+    // header without decoding it, or the fixed map size for a level with no art (LEVEL_TEST)
+    public final int worldWidth;
+    public final int worldHeight;
 
     // classpath folder ParallaxRenderer loads sky/mountains/hills/water from for this
     // level, and the splash card StageIntroRenderer shows on entry - null means "none"
@@ -37,7 +45,10 @@ public final class LevelConfig {
                         String splashCardPath, String musicPath, String passedCardPath, int startCol, int startRow) {
         this.displayName = displayName;
         this.mapCsvPath = mapCsvPath;
-        this.backgroundImage = loadImage(backgroundImagePath);
+        this.backgroundImagePath = backgroundImagePath;
+        int[] artSize = readImageSize(backgroundImagePath);
+        this.worldWidth = (artSize != null) ? artSize[0] * GameConstants.SCALE : GameConstants.WORLD_WIDTH;
+        this.worldHeight = (artSize != null) ? artSize[1] * GameConstants.SCALE : GameConstants.WORLD_HEIGHT;
         this.backgroundsFolder = backgroundsFolder;
         this.splashCardPath = splashCardPath;
         this.musicPath = musicPath;
@@ -46,17 +57,27 @@ public final class LevelConfig {
         this.startRow = startRow;
     }
 
-    private static BufferedImage loadImage(String path) {
+    /** {width, height} of the image at path, in its own pixels, or null if there is none or it can't be read. */
+    private static int[] readImageSize(String path) {
         if (path == null || path.isEmpty()) return null;
         try (InputStream is = LevelConfig.class.getResourceAsStream(path)) {
             if (is == null) {
                 System.err.println("LevelConfig: image not found: " + path);
                 return null;
             }
-            return ImageIO.read(is);
+            try (ImageInputStream iis = ImageIO.createImageInputStream(is)) {
+                Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+                if (!readers.hasNext()) return null;
+                ImageReader reader = readers.next();
+                try {
+                    reader.setInput(iis);
+                    return new int[] { reader.getWidth(0), reader.getHeight(0) };
+                } finally {
+                    reader.dispose();
+                }
+            }
         } catch (IOException e) {
-            e.printStackTrace();
-            System.err.println("LevelConfig: failed to load image: " + path);
+            System.err.println("LevelConfig: failed to read image size: " + path + " (" + e + ")");
             return null;
         }
     }

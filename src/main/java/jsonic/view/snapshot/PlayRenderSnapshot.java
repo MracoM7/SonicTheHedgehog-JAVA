@@ -1,6 +1,5 @@
 package jsonic.view.snapshot;
 
-import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,7 +26,6 @@ public final class PlayRenderSnapshot implements IRenderSnapshot {
     public final TileMap tileMap;
     public final List<LoopRegion> loops;
     public final LevelConfig config;
-    public final BufferedImage backgroundImage; // = config.backgroundImage, kept for existing callers
     public final int cameraX;
     public final int cameraY;
     public final int ringCount;
@@ -64,7 +62,6 @@ public final class PlayRenderSnapshot implements IRenderSnapshot {
         this.tileMap = tileMap;
         this.loops = new ArrayList<>(loops);
         this.config = config;
-        this.backgroundImage = config.backgroundImage;
         this.cameraX = cameraX;
         this.cameraY = cameraY;
         this.ringCount = ringCount;

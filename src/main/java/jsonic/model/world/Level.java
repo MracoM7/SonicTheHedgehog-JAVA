@@ -654,9 +654,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
 
     @Override
     public int getWorldWidth() {
-        // falls back to the fixed constant for a level with no background image (e.g. LEVEL_TEST)
-        if (config.backgroundImage == null) return GameConstants.WORLD_WIDTH;
-        return config.backgroundImage.getWidth() * GameConstants.SCALE;
+        return config.worldWidth; // see LevelConfig: the art's width, or the fixed map width without art
     }
 
     @Override

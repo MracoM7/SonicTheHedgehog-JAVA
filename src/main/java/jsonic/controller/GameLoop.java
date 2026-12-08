@@ -15,6 +15,7 @@ public class GameLoop implements Runnable {
     // configuration
     private static final int TARGET_FPS = 60;
     private static final double NANOS_PER_TICK = 1_000_000_000.0 / TARGET_FPS;
+    private static final int MAX_CATCH_UP_TICKS = 5;
 
     // internal state
     private final TickListener listener;
@@ -64,15 +65,18 @@ public class GameLoop implements Runnable {
             delta += elapsed / NANOS_PER_TICK;
             fpsTimer += elapsed;
 
-            // Catches up on accumulated lag, capped at 5 ticks so a very
+            // Catches up on accumulated lag, capped at MAX_CATCH_UP_TICKS so a very
             // slow system slows down visibly instead of freezing here forever.
             int catchUpCap = 0;
-            while (delta >= 1.0 && catchUpCap < 5) {
+            while (delta >= 1.0 && catchUpCap < MAX_CATCH_UP_TICKS) {
                 listener.onTick();
                 delta--;
                 catchUpCap++;
                 tickCount++;
             }
+            // Lag beyond the cap is dropped, not carried over: kept, it would replay later as
+            // a burst of extra ticks, the game visibly fast-forwarding after a long stall.
+            if (delta >= 1.0) delta = 0.0;
 
             if (fpsTimer >= 1_000_000_000L) {
                 currentFPS = tickCount;
