@@ -531,11 +531,10 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
             );
             if (!playerHitbox.intersects(enemyArea)) continue;
 
-            float enemyCenterY = enemy.worldY + enemy.solidArea.y + enemy.solidArea.height / 2f;
-            boolean fromAbove = player.getVelocityY() > 0 && player.getY() < enemyCenterY;
+            // only a curled player (jumping or rolling) defeats a badnik; in the air the player is always curled
             Player.PlayerState state = player.getCurrentState();
             boolean curled = state == Player.PlayerState.ROLLING || state == Player.PlayerState.JUMPING;
-            boolean defeats = !player.isHitStun() && (fromAbove || curled);
+            boolean defeats = !player.isHitStun() && curled;
 
             if (defeats) {
                 enemy.defeated = true;
