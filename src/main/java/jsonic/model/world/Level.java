@@ -679,7 +679,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
     }
 
     private int timeBonus() {
-        int index = (timeFrames / 60) / 15;
+        int index = (timeFrames / GameConstants.FPS) / 15;
         if (index >= TIME_BONUS_TABLE.length) return 0;
         return TIME_BONUS_TABLE[index];
     }

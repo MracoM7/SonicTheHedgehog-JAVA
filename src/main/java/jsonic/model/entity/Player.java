@@ -200,9 +200,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
 
         // jump along the surface normal (SPG: Forces)
         if (input.spacePressed && onGround && canJump) {
-            float rad = (float) Math.toRadians(groundAngle);
-            velX = gSpeed * (float) Math.cos(rad) + JUMP_STRENGTH * (float) Math.sin(rad);
-            velY = -gSpeed * (float) Math.sin(rad) + JUMP_STRENGTH * (float) Math.cos(rad);
+            launchFromSurface(gSpeed, JUMP_STRENGTH);
             onGround = false;
             canJump = false;
             currentState = PlayerState.JUMPING;
@@ -515,25 +513,19 @@ public class Player extends Entity implements ICameraTarget, ICollector {
     }
 
     private void checkWalls() {
+        if (velX == 0) return;
+        int sign = velX > 0 ? 1 : -1;
+        SensorDirection dir = sign > 0 ? SensorDirection.RIGHT : SensorDirection.LEFT;
         int cx = Math.round(x), cy = Math.round(y);
         int lookBack = Math.round(Math.abs(velX));
         // two probes, near the head and near the feet
         int headY = cy - currentRadiusY + WALL_PROBE_INSET;
         int feetY = cy + currentRadiusY - WALL_PROBE_INSET;
-        if (velX > 0) {
-            SensorResult r = world.castSensor(cx, headY, SensorDirection.RIGHT, lookBack, PUSH_RADIUS + 2);
-            if (!r.found) r = world.castSensor(cx, feetY, SensorDirection.RIGHT, lookBack, PUSH_RADIUS + 2);
-            if (r.found && r.surface <= cx + PUSH_RADIUS) {
-                x = r.surface - PUSH_RADIUS;
-                velX = 0; gSpeed = 0;
-            }
-        } else if (velX < 0) {
-            SensorResult l = world.castSensor(cx, headY, SensorDirection.LEFT, lookBack, PUSH_RADIUS + 2);
-            if (!l.found) l = world.castSensor(cx, feetY, SensorDirection.LEFT, lookBack, PUSH_RADIUS + 2);
-            if (l.found && l.surface >= cx - PUSH_RADIUS) {
-                x = l.surface + PUSH_RADIUS;
-                velX = 0; gSpeed = 0;
-            }
+        SensorResult r = world.castSensor(cx, headY, dir, lookBack, PUSH_RADIUS + 2);
+        if (!r.found) r = world.castSensor(cx, feetY, dir, lookBack, PUSH_RADIUS + 2);
+        if (r.found && sign * r.surface <= sign * cx + PUSH_RADIUS) {
+            x = r.surface - sign * PUSH_RADIUS;
+            velX = 0; gSpeed = 0;
         }
     }
 
@@ -637,11 +629,9 @@ public class Player extends Entity implements ICameraTarget, ICollector {
             if (currentState == PlayerState.ROLLING && Math.abs(gSpeed) < ROLL_SPEED_THRESHOLD) {
                 currentState = PlayerState.IDLE;
             }
-        } else {
-            if (currentState == PlayerState.CROUCHING || currentState == PlayerState.LOOKING_UP)
-                currentState = PlayerState.JUMPING;
-            if (velY > 0 && currentState != PlayerState.ROLLING && currentState != PlayerState.JUMPING)
-                currentState = PlayerState.JUMPING;
+        } else if (currentState == PlayerState.CROUCHING || currentState == PlayerState.LOOKING_UP
+                || (velY > 0 && currentState != PlayerState.ROLLING)) {
+            currentState = PlayerState.JUMPING;
         }
     }
 
@@ -677,9 +667,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
 
             float knockTangent = facingRight ? -HURT_KNOCKBACK_X : HURT_KNOCKBACK_X;
             if (onGround) {
-                float rad = (float) Math.toRadians(groundAngle);
-                velX = knockTangent * (float) Math.cos(rad) + HURT_KNOCKBACK_Y * (float) Math.sin(rad);
-                velY = -knockTangent * (float) Math.sin(rad) + HURT_KNOCKBACK_Y * (float) Math.cos(rad);
+                launchFromSurface(knockTangent, HURT_KNOCKBACK_Y);
             } else {
                 velX = knockTangent;
                 velY = HURT_KNOCKBACK_Y;
@@ -718,14 +706,19 @@ public class Player extends Entity implements ICameraTarget, ICollector {
     public void bounce() {
         float bounceStrength = JUMP_STRENGTH * ENEMY_BOUNCE_FACTOR;
         if (onGround) {
-            float rad = (float) Math.toRadians(groundAngle);
-            velX = gSpeed * (float) Math.cos(rad) + bounceStrength * (float) Math.sin(rad);
-            velY = -gSpeed * (float) Math.sin(rad) + bounceStrength * (float) Math.cos(rad);
+            launchFromSurface(gSpeed, bounceStrength);
         } else {
             velY = bounceStrength;
         }
         onGround = false;
         currentState = PlayerState.JUMPING;
+    }
+
+    // velocity from a speed along the surface and a push along its normal
+    private void launchFromSurface(float alongSurface, float alongNormal) {
+        float rad = (float) Math.toRadians(groundAngle);
+        velX = alongSurface * (float) Math.cos(rad) + alongNormal * (float) Math.sin(rad);
+        velY = -alongSurface * (float) Math.sin(rad) + alongNormal * (float) Math.cos(rad);
     }
 
     // death fall: a jump upward, then gravity takes the body off screen
