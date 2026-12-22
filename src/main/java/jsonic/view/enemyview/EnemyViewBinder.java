@@ -9,7 +9,7 @@ import jsonic.model.enemy.Chopper;
 import jsonic.model.enemy.Enemy;
 import jsonic.model.enemy.Motobug;
 
-/** Maps each concrete Enemy subclass to the single EnemyView instance that owns its sprite(s), looked up by the renderer instead of held by the Model instance itself. */
+/** Singleton that links each Enemy class to its EnemyView, shared by all the enemies of that type. */
 public class EnemyViewBinder {
 
     private static EnemyViewBinder instance = null;
@@ -22,8 +22,7 @@ public class EnemyViewBinder {
         register(Chopper.class, ChopperView::new);
     }
 
-    // Isolates one failing view constructor so it can't stop every other enemy type from getting
-    // a view, or leave `instance` unassigned and force the whole binder to rebuild every draw call.
+    // an error in one view must not stop the others, nor the creation of the Singleton
     private <T extends EnemyView> T register(Class<? extends Enemy> type, Supplier<T> factory) {
         try {
             T view = factory.get();

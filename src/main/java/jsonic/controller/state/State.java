@@ -7,12 +7,7 @@ import jsonic.model.world.Level;
 import jsonic.view.IRenderSnapshot;
 import jsonic.view.snapshot.PlayRenderSnapshot;
 
-/**
- * One phase of a game session (menu, stage intro, play, pause, game over, level complete).
- * StateManager holds exactly one live instance at a time and calls update()/buildSnapshot()
- * on it every tick; a concrete State only sees the Model/View through the IControllerFor*
- * interfaces, never the concrete Controller classes.
- */
+/** A phase of the game. It sees the Controller only through IControllerForModel and IControllerForView. */
 public abstract class State {
 
     protected final IControllerForView controllerForView;
@@ -29,9 +24,7 @@ public abstract class State {
 
     public abstract IRenderSnapshot buildSnapshot();
 
-    // Shared by every state that shows the (possibly frozen) game world —
-    // PlayState, PauseState, GameOverState, StageIntroState all built this
-    // same 14-argument PlayRenderSnapshot independently before.
+    // for the states that show the level
     protected PlayRenderSnapshot buildPlaySnapshot() {
         Level level = controllerForModel.getLevel();
         return new PlayRenderSnapshot(

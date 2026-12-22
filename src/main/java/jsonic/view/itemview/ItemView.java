@@ -8,13 +8,7 @@ import jsonic.model.item.Item;
 import jsonic.utils.GameConstants;
 import jsonic.view.DebugDraw;
 
-/**
- * Base class for all per-type item views: owns the sprite(s) for one concrete Item subclass,
- * shared by every instance of that type (loaded once, in the concrete subclass's own
- * constructor - see ItemViewBinder). Subclasses implement getCurrentFrame() to pick the right
- * frame for a given Item instance; the drawing geometry itself (aspect-ratio scaling vs fixed
- * footprint, debug hitbox) is shared here, moved unchanged from the old ItemRenderer.
- */
+/** Base class of the item views: the sprites of one Item type and how to draw them. */
 public abstract class ItemView {
 
     public abstract BufferedImage getCurrentFrame(Item item);
@@ -35,7 +29,7 @@ public abstract class ItemView {
         if (debugMode) drawDebugHitbox(g2, item, cameraX, cameraY);
     }
 
-    // Fixed WxH tile footprint, stretched to fill it exactly, top-left anchored at (worldX, worldY).
+    // fixed size in tiles, top-left corner at (worldX, worldY)
     private void drawFixedFootprint(Graphics2D g2, Item item, BufferedImage frame, int screenX, int screenY) {
         int drawW = GameConstants.TILE_SIZE * item.fixedFootprintWidthTiles;
         int drawH = GameConstants.TILE_SIZE * item.fixedFootprintHeightTiles;
@@ -46,7 +40,7 @@ public abstract class ItemView {
         }
     }
 
-    // Scales to N tile heights (or widths, via renderWidthTiles), bottom-anchored so a taller item grows upward.
+    // height (or width) in tiles keeping the proportions, standing on the bottom of the tile
     private void drawStandard(Graphics2D g2, Item item, BufferedImage frame, int screenX, int screenY) {
         int srcW = frame.getWidth();
         int srcH = frame.getHeight();
@@ -58,7 +52,7 @@ public abstract class ItemView {
             drawH = Math.round(GameConstants.TILE_SIZE * item.renderHeightTiles);
             drawW = (int) (((double) srcW / srcH) * drawH);
         }
-        int offsetX = (GameConstants.TILE_SIZE - drawW) / 2; // centres within the slot even when squished by scaleX
+        int offsetX = (GameConstants.TILE_SIZE - drawW) / 2; // centred on the tile, also with scaleX
         int scaledW = Math.max(1, Math.round(drawW * item.scaleX));
         int scaledOffsetX = offsetX + (drawW - scaledW) / 2;
         int drawY = screenY + GameConstants.TILE_SIZE - drawH;

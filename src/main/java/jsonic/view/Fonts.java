@@ -16,25 +16,19 @@ import java.io.InputStream;
 
 import jsonic.utils.GameConstants;
 
-/**
- * Loads the game's one custom font (font.otf) once, shared by every renderer that draws
- * free-form text. Also holds the shared black-outline technique for labels with no sprite.
- */
+/** Loads font.otf once and draws text with a black outline. */
 public final class Fonts {
 
     private static final String FONT_PATH = "/res/fonts/font.otf";
     private static final Font BASE = load();
 
-    // debug overlay only: font.otf is stylised (thin diagonals, uneven glyph widths) and hard to
-    // read at the small sizes debug text needs - a plain monospaced font reads faster there.
+    // small debug text: a plain font is easier to read
     private static final Font DEBUG_BASE = new Font(Font.MONOSPACED, Font.BOLD, 1);
 
     private static final Color OUTLINE_COLOR = Color.BLACK;
-    private static final int OUTLINE_OFFSET = 1 * GameConstants.SCALE; // outline thickness: 1 native pixel, scaled
+    private static final int OUTLINE_OFFSET = 1 * GameConstants.SCALE;
 
-    // font.otf's own glyph advances are uneven at these sizes, leaving visibly inconsistent
-    // gaps between letters; overriding with a fixed per-glyph advance (spacing + own width)
-    // keeps every gap identical instead of relying on the font's built-in metrics.
+    // fixed space between letters, the font's own spacing is uneven
     private static final int LETTER_SPACING = 1 * GameConstants.SCALE;
 
     private Fonts() {}
@@ -53,24 +47,19 @@ public final class Fonts {
         return BASE.deriveFont(size);
     }
 
-    /** Plain, highly-legible font for the physics debug overlay (hitbox labels, loop angles) - not font.otf. */
+    /** Monospaced font for the debug mode. */
     public static Font debugSized(float size) {
         return DEBUG_BASE.deriveFont(size);
     }
 
     public enum Align { LEFT, CENTER, RIGHT }
 
-    /** Same as drawOutlinedText(g2, text, x, y, fill, Align), centred on x. */
+    /** Centred on x. */
     public static void drawOutlinedText(Graphics2D g2, String text, int x, int y, Color fill) {
         drawOutlinedText(g2, text, x, y, fill, Align.CENTER);
     }
 
-    /**
-     * Draws text anchored at x per `align` (its left edge, centre, or right edge), one letter
-     * at a time for uniform spacing, with a black outline stroked along each glyph's real
-     * contour (so it follows curves correctly) behind a fill colour. Antialiasing is off to
-     * keep hard pixel edges.
-     */
+    /** Draws the text one letter at a time, with a black outline along the shape of each letter. */
     public static void drawOutlinedText(Graphics2D g2, String text, int x, int y, Color fill, Align align) {
         Object previousHint = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
@@ -108,6 +97,6 @@ public final class Fonts {
     private static int spacedWidth(FontMetrics fm, String text) {
         int w = 0;
         for (int i = 0; i < text.length(); i++) w += fm.charWidth(text.charAt(i)) + LETTER_SPACING;
-        return text.isEmpty() ? 0 : w - LETTER_SPACING; // no trailing gap after the last glyph
+        return text.isEmpty() ? 0 : w - LETTER_SPACING;
     }
 }

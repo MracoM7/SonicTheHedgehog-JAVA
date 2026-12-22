@@ -11,24 +11,24 @@ import jsonic.view.SpriteLoader;
 import jsonic.view.audio.AudioManager;
 import jsonic.view.snapshot.MenuRenderSnapshot;
 
-/** Draws the title screen: background, the animated "SONIC THE HEDGEHOG" logo and the blinking "PRESS START" prompt. */
+/** Title screen: background, animated logo and blinking "PRESS START". */
 public class TitleRenderer {
 
     private static final int BLINK_ON_FRAMES = 40;
     private static final int BLINK_OFF_FRAMES = 20;
 
     private static final int LOGO_FRAME_COUNT = 18;
-    private static final int LOGO_FRAME_W = 320; // full-screen-sized frames, not a tight logo crop
+    private static final int LOGO_FRAME_W = 320;
     private static final int LOGO_FRAME_H = 224;
-    private static final int LOGO_TICKS_PER_FRAME = 8; // 8 frames of animation per logo frame, so 60fps / 8 = 7.5fps
+    private static final int LOGO_TICKS_PER_FRAME = 8;
 
-    private static final int LOGO_LOOP_START_FRAME = 16; // frames 0-15 play once; 16-17 (finger-wag) is the loop
+    private static final int LOGO_LOOP_START_FRAME = 16; // frames 0-15 once, then 16-17 in a loop
 
-    // Where the sheet's own "PRESS START" placeholder bar sat within a logo frame (native, pre-scale).
+    // position of "PRESS START" in the logo frame, original pixels
     private static final int PRESS_START_LOCAL_X = 80;
     private static final int PRESS_START_LOCAL_Y = 180;
 
-    // Measured wing-silhouette midpoint - the logo art isn't centred in its own 320px frame (true midpoint 160).
+    // the logo is not centred in its frame, this is its real centre
     private static final double LOGO_VISUAL_CENTER_X = 151.5;
 
     private BufferedImage background;
@@ -68,14 +68,14 @@ public class TitleRenderer {
             int logoW = LOGO_FRAME_W * scale;
             int logoH = LOGO_FRAME_H * scale;
             logoX = (int) Math.round(screenW / 2.0 - LOGO_VISUAL_CENTER_X * scale);
-            logoY = (screenH - logoH) / 2; // PRESS START sits at the logo frame's own bottom edge, so this centres both
+            logoY = (screenH - logoH) / 2;
             g2.drawImage(frame, logoX, logoY, logoW, logoH, null);
         }
 
         if (pressStart != null && isBlinkVisible(snap.getAnimTimer())) {
             int psW = pressStart.getWidth() * scale;
             int psH = pressStart.getHeight() * scale;
-            int barW = 144 * scale; // sheet's own placeholder bar width, so a trimmed sprite still centres correctly
+            int barW = 144 * scale;
             int psX = logoX + PRESS_START_LOCAL_X * scale + (barW - psW) / 2;
             int psY = logoY + PRESS_START_LOCAL_Y * scale;
             g2.drawImage(pressStart, psX, psY, psW, psH, null);
@@ -100,7 +100,7 @@ public class TitleRenderer {
         return (animTimer % cycle) < BLINK_ON_FRAMES;
     }
 
-    /** Dev-only level/audio readout, not part of the original game. */
+    /** Chosen level and audio state. */
     private void drawLevelHint(Graphics2D g2, MenuRenderSnapshot snap) {
         String levelText = "LEVEL (UP/DOWN): " + LevelRegistry.ALL[snap.getSelectedOption()].displayName;
         g2.setFont(Fonts.sized(32f));

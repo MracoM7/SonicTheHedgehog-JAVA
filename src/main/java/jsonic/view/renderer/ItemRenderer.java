@@ -9,10 +9,10 @@ import jsonic.view.itemview.ItemView;
 import jsonic.view.itemview.ItemViewBinder;
 import jsonic.view.snapshot.PlayRenderSnapshot;
 
-/** Draws all visible Items: looks up each one's ItemView (see ItemViewBinder) and delegates the drawing to it. */
+/** Draws the items through their ItemView. */
 public class ItemRenderer {
 
-    /** @param behindVisuals draws only items whose renderBehindVisuals matches this value. */
+    /** @param behindVisuals draws only the items with this renderBehindVisuals value. */
     public void draw(Graphics2D g2, PlayRenderSnapshot snap, boolean behindVisuals) {
         List<Item> items = snap.items;
         int cameraX = snap.cameraX;
@@ -31,7 +31,7 @@ public class ItemRenderer {
     }
 
     private boolean isVisible(Item item, int cameraX, int cameraY) {
-        int margin = GameConstants.TILE_SIZE * 3; // covers the largest fixed footprint in use (Flowers)
+        int margin = GameConstants.TILE_SIZE * 3; // the largest item is 3 tiles
         return item.worldX + margin > cameraX - margin
             && item.worldX - margin < cameraX + GameConstants.SCREEN_WIDTH + margin
             && item.worldY + margin > cameraY - margin

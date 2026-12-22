@@ -1,6 +1,6 @@
 package jsonic.model.audio;
 
-/** Lets Player/Item trigger a sound effect or jingle without depending on jsonic.view directly; implemented by Level. */
+/** Sound effects for Player and the items, implemented by Level. */
 public interface ISoundEmitter {
 
     public void playSound(String id);

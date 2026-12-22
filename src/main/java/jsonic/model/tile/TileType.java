@@ -1,10 +1,9 @@
 package jsonic.model.tile;
 
+/** Shape of each tile type: angle, heightmap and solid top. */
 public final class TileType {
 
     private TileType() {}
-
-    // heightmap tables
 
     private final static int TS = jsonic.utils.GameConstants.TILE_SIZE;
 
@@ -12,34 +11,23 @@ public final class TileType {
     public static final int[] HM_SLOPE_L_22 = new int[TS];
 
     static {
+        // TileMap already spreads these over two tiles (resolveLocalX), so i is not halved here
         for (int i = 0; i < TS; i++) {
-
-            // 22.5° slope - TileMap already compresses X across a 2-tile pair, do NOT halve i
-            // again here or the surface never reaches the top/bottom of the tile within a pair
             HM_SLOPE_R_22[i] = (TS - 1) - i;
             HM_SLOPE_L_22[i] = i;
         }
     }
 
-    // physics queries (static lookups by tile id)
-
-    /**
-     * Surface angle in degrees (0°-360°, counter-clockwise).
-     *   0°   = flat floor
-     *  90°   = right wall
-     * 180°   = ceiling
-     * 270°   = left wall
-     */
+    /** Surface angle in degrees, counter-clockwise; 0 for flat tiles. */
     public static float getAngle(int tileID) {
         switch (tileID) {
-            case TileID.FULL: case TileID.THREE_FOUR: case TileID.HALF: case TileID.ONE_FOUR: return 0.0f;
             case TileID.SLOPE_R_22: return 22.5f;
             case TileID.SLOPE_L_22: return 337.5f;
             default: return 0.0f;
         }
     }
 
-    /** Tile heightmap (top-to-surface distance per X column); null for rectangular tiles, markers and air. */
+    /** Distance from the tile top to the surface for each column; null for tiles that are not slopes. */
     public static int[] getHeightmap(int tileID) {
         switch (tileID) {
             case TileID.SLOPE_R_22: return HM_SLOPE_R_22;
@@ -48,12 +36,12 @@ public final class TileType {
         }
     }
 
-    /** True if the tile has a non-rectangular surface (slope). */
+    /** True for the 22.5° slopes. */
     public static boolean isSlope(int tileID) {
         return tileID == TileID.SLOPE_R_22 || tileID == TileID.SLOPE_L_22;
     }
 
-    /** Local Y (from the tile top) where THREE_FOUR/HALF/ONE_FOUR become solid; 0 for any other tile. */
+    /** Where THREE_FOUR, HALF and ONE_FOUR start, from the tile top; 0 for the others. */
     public static int getSolidTopOffset(int tileID) {
         switch (tileID) {
             case TileID.THREE_FOUR: return TS / 4;

@@ -2,11 +2,7 @@ package jsonic.view.snapshot;
 
 import jsonic.view.IRenderSnapshot;
 
-/**
- * Snapshot for the main menu (MenuState). Carries only what the title
- * screen itself needs (the selected level option, the blink timer) —
- * no game data, since nothing is playing yet.
- */
+/** Snapshot of the title screen. */
 public final class MenuRenderSnapshot implements IRenderSnapshot {
     private final int selectedOption;
     private final int animTimer;
@@ -18,6 +14,6 @@ public final class MenuRenderSnapshot implements IRenderSnapshot {
 
     public int getSelectedOption() { return selectedOption; }
 
-    /** Frame counter since the menu was entered — drives the "PRESS START" blink. */
+    /** Frames since the menu opened, for the blinking text. */
     public int getAnimTimer() { return animTimer; }
 }

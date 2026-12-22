@@ -2,19 +2,11 @@ package jsonic.view.snapshot;
 
 import jsonic.view.IRenderSnapshot;
 
-/**
- * Snapshot for the stage intro splash (StageIntroState).
- *
- * Carries the frozen world (same data as PlayRenderSnapshot, same pattern
- * as Pause/GameOver) for the transition's second beat, once the card art
- * moves from a black backdrop to sitting over the level — plus a single
- * decided boolean for which backdrop to draw, so the renderer needs no
- * timing constants of its own.
- */
+/** Snapshot of the act title card: first over black, then over the frozen level. */
 public final class StageIntroRenderSnapshot implements IRenderSnapshot {
 
     public final PlayRenderSnapshot gameSnapshot;
-    public final boolean showWorld; // false: black backdrop. true: frozen world behind the card art.
+    public final boolean showWorld; // false: black background
 
     public StageIntroRenderSnapshot(PlayRenderSnapshot gameSnapshot, boolean showWorld) {
         this.gameSnapshot = gameSnapshot;

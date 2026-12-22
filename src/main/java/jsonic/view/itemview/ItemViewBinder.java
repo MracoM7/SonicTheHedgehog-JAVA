@@ -17,7 +17,7 @@ import jsonic.model.item.ScatteredRing;
 import jsonic.model.item.Spike;
 import jsonic.model.item.Spring;
 
-/** Maps each concrete Item subclass to the single ItemView instance that owns its sprite(s), looked up by the renderer instead of held by the Model instance itself. */
+/** Singleton that links each Item class to its ItemView, shared by all the items of that type. */
 public class ItemViewBinder {
 
     private static ItemViewBinder instance = null;
@@ -26,7 +26,7 @@ public class ItemViewBinder {
 
     private ItemViewBinder() {
         RingView ringView = register(Ring.class, RingView::new);
-        if (ringView != null) views.put(ScatteredRing.class, ringView); // same sprite/animation as Ring
+        if (ringView != null) views.put(ScatteredRing.class, ringView); // same view as Ring
 
         register(Spike.class, SpikeView::new);
         register(Rock.class, RockView::new);
@@ -39,8 +39,7 @@ public class ItemViewBinder {
         register(BuzzBomberShot.class, BuzzBomberShotView::new);
     }
 
-    // Isolates one failing view constructor so it can't stop every other item type from getting
-    // a view, or leave `instance` unassigned and force the whole binder to rebuild every draw call.
+    // an error in one view must not stop the others, nor the creation of the Singleton
     private <T extends ItemView> T register(Class<? extends Item> type, Supplier<T> factory) {
         try {
             T view = factory.get();

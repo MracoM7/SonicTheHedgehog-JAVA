@@ -9,7 +9,7 @@ import jsonic.view.SpriteLoader;
 public class BuzzBomberShotView extends ItemView {
 
     private static final int FRAME_COUNT = 4;
-    private static final int FRAME_SIZE = 16; // buzzbomber_shot.png is a 4x16x16 strip
+    private static final int FRAME_SIZE = 16;
 
     private BufferedImage[] frames;
 

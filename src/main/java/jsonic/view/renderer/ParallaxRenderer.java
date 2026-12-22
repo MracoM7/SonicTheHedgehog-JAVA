@@ -6,20 +6,16 @@ import java.awt.image.BufferedImage;
 import jsonic.utils.GameConstants;
 import jsonic.view.SpriteLoader;
 
-/**
- * Draws a level's parallax backdrop: 4 horizontal bands (sky, mountains, hills, water) from
- * that level's own backgrounds/ folder, each scrolling horizontally at its own fraction of
- * camera speed — farther layers move less. Only X parallaxes; each band sits at a fixed Y.
- */
+/** Parallax background: 4 bands (sky, mountains, hills, water), the farther ones move less. */
 public class ParallaxRenderer {
 
-    // Water shimmer: cycles through 4 hand-offset frames to fake the original's palette-cycling sparkle.
+    // the water uses 4 frames to shine
     private static final int WATER_FRAME_TICKS = 8;
 
     private static final class Layer {
         final BufferedImage[] frames;
-        final int frameTicks; // 0 = static, no cycling
-        final float scrollFactor; // 0 = fixed (infinitely far), 1 = moves with the camera
+        final int frameTicks; // 0 = no animation
+        final float scrollFactor; // 0 = still, 1 = moves with the camera
         final int screenY;
 
         Layer(BufferedImage image, float scrollFactor, int screenY) {
@@ -41,9 +37,9 @@ public class ParallaxRenderer {
     }
 
     private Layer[] layers = new Layer[0];
-    private String loadedFolder; // which backgroundsFolder `layers` currently holds, or null for none
+    private String loadedFolder;
 
-    // (Re)loads the 4 layers from a level's backgrounds folder - a no-op if already loaded.
+    // loads the 4 bands of a level, if not loaded yet
     private void loadForLevel(String folder) {
         if (java.util.Objects.equals(folder, loadedFolder)) return;
         loadedFolder = folder;
@@ -57,7 +53,7 @@ public class ParallaxRenderer {
             new Layer(load(folder, "sky.png"), 0.05f, 0),
             new Layer(load(folder, "mountains.png"), 0.15f, 96),
             new Layer(load(folder, "hills.png"), 0.40f, 240),
-            // Ordered by wrap-around shift, not filename, or the shimmer jumps backwards mid-cycle.
+            // the order of the frames matters, not the file names
             new Layer(
                 new BufferedImage[] {
                     load(folder, "water.png"), load(folder, "water2.png"),
@@ -71,7 +67,7 @@ public class ParallaxRenderer {
         return SpriteLoader.load(getClass(), folder + fileName);
     }
 
-    // A few extra pixels of height closes the pixel-wide seam fullscreen's letterbox scaling can round into.
+    // a few extra pixels avoid a thin line between bands in fullscreen
     private static final int OVERLAP_PX = 3;
 
     public void draw(Graphics2D g2, String backgroundsFolder, int cameraX, int animTimer) {
@@ -84,8 +80,7 @@ public class ParallaxRenderer {
             int scaledW = image.getWidth() * GameConstants.SCALE;
             int scaledH = image.getHeight() * GameConstants.SCALE + OVERLAP_PX;
 
-            // cameraX is always >= 0 (Camera clamps it), so this is always in
-            // (-scaledW, 0] — exactly where the tiling loop below needs to start.
+            // cameraX >= 0, so this is between -scaledW and 0
             int scrollX = (int) (cameraX * layer.scrollFactor);
             int startX = -(scrollX % scaledW);
 

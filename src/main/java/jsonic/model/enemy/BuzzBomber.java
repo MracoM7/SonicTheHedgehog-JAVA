@@ -6,53 +6,49 @@ import jsonic.model.item.BuzzBomberShot;
 import jsonic.model.physics.IPhysicsWorld;
 import jsonic.utils.GameConstants;
 
-/**
- * Flying, shooting badnik: never touches the ground, flies a fixed time per leg before turning
- * around, and fires at most once per leg when the player is close. Two body poses (idle/gun-out)
- * plus Enemy's two effect slots for wing blur and exhaust.
- */
+/** Flying badnik: flies for a fixed time, turns around, and shoots once per flight when the player is close. */
 public class BuzzBomber extends Enemy {
 
-    private static final int PATROL_SPEED_NATIVE = 2; // guide value (4) read as too fast in testing
+    private static final int PATROL_SPEED_NATIVE = 2; // the SPG says 4, too fast when playing
     private static final int PATROL_SPEED = PATROL_SPEED_NATIVE * GameConstants.SCALE;
-    private static final int FLIGHT_FRAMES = 128; // guide value: flight time per leg before turning around
-    private static final int TURN_WAIT_FRAMES = 60; // guide value: pause before resuming flight
+    // timings from the SPG
+    private static final int FLIGHT_FRAMES = 128;
+    private static final int TURN_WAIT_FRAMES = 60;
 
-    // firing sequence: waits (gun-out pose), fires, holds the pose while the shot travels
-    private static final int FIRE_TRIGGER_RADIUS = GameConstants.TILE_SIZE * 6; // player X within this range
-    private static final int PRE_FIRE_FRAMES = 30; // guide value, used as-is
-    private static final int FIRE_HOLD_FRAMES = 60; // guide value, used as-is
+    // shooting: wait with the gun out, fire, keep the pose for a while
+    private static final int FIRE_TRIGGER_RADIUS = GameConstants.TILE_SIZE * 6;
+    private static final int PRE_FIRE_FRAMES = 30;
+    private static final int FIRE_HOLD_FRAMES = 60;
 
-    private static final int WING_ANIM_SPEED = 2; // guide: wings animate every 2 frames
+    private static final int WING_ANIM_SPEED = 2;
     private static final int WING_FRAME_COUNT = 2;
     private static final int EXHAUST_ANIM_SPEED = 8;
     private static final int EXHAUST_FRAME_COUNT = 2;
 
-    private static final int STINGER_OFFSET_X = 29; // tip of the tail stinger on the "fire" pose sprite
+    // tip of the stinger in the fire sprite, where the shot starts
+    private static final int STINGER_OFFSET_X = 29;
     private static final int STINGER_OFFSET_Y = 30;
-    private static final int STINGER_NUDGE = 3; // extra push along the shot's own diagonal, past the tip
+    private static final int STINGER_NUDGE = 3;
 
-    // buzzbomber_fire.png's native pixel size — fire() needs it to place the stinger tip, without
-    // holding a reference to the sprite itself (that lives in BuzzBomberView now)
+    // size of buzzbomber_fire.png, needed to place the shot
     private static final int FIRE_SPRITE_WIDTH = 40;
     private static final int FIRE_SPRITE_HEIGHT = 32;
 
     private int direction = 1; // -1 = left, +1 = right
-    private boolean turning = false; // paused at the end of a leg, waiting to resume the other way
+    private boolean turning = false;
     private int legTimer = FLIGHT_FRAMES;
 
-    private boolean firedThisLeg = false; // at most one shot per patrol leg, reset on turnaround
-    public boolean firing = false; // read by BuzzBomberView to pick idle vs fire pose
-    private boolean shotFired = false; // false = still in the pre-fire wait, true = holding the pose after
+    private boolean firedThisLeg = false;
+    public boolean firing = false;
+    private boolean shotFired = false;
     private int firePhaseTimer = 0;
 
     private int wingTimer = 0;
-    public int wingIndex = 0; // read by BuzzBomberView
+    public int wingIndex = 0;
     private int exhaustTimer = 0;
-    public int exhaustIndex = 0; // read by BuzzBomberView
+    public int exhaustIndex = 0;
 
     public BuzzBomber() {
-        // 48x24 hitbox matches the idle sprite's own canvas, per the original game's collision radii
         int scale = GameConstants.SCALE;
         solidArea = new Rectangle(0, 0, 48 * scale, 24 * scale);
     }
@@ -82,12 +78,12 @@ public class BuzzBomber extends Enemy {
                     shotFired = false;
                     firePhaseTimer = PRE_FIRE_FRAMES;
                     firedThisLeg = true;
-                    // aim at wherever the player actually is, not whichever way the patrol was facing
+                    // turn toward the player
                     facingRight = world.getPlayerX() >= centerX;
                 }
             }
         }
-        // wings keep animating even while stopped to shoot; exhaust only shows while thrusting
+        // the wings always move, the exhaust only while flying
         if (++wingTimer > WING_ANIM_SPEED) {
             wingTimer = 0;
             wingIndex = (wingIndex + 1) % WING_FRAME_COUNT;
@@ -118,18 +114,16 @@ public class BuzzBomber extends Enemy {
         int spriteLeft = worldX + solidArea.x + solidArea.width / 2 - drawW / 2;
         int spriteTop = worldY + solidArea.y + solidArea.height - drawH;
 
-        // stinger offset was measured on the unflipped sprite, mirror it like EnemyRenderer does
+        // mirror the offset when facing left
         int stingerLocalX = facingRight ? STINGER_OFFSET_X * scale : drawW - STINGER_OFFSET_X * scale;
         int stingerX = spriteLeft + stingerLocalX;
         int stingerY = spriteTop + STINGER_OFFSET_Y * scale;
 
-        // nudge further along the shot's own diagonal flight path (down + forward), not straight down
         int nudge = STINGER_NUDGE * scale;
         stingerX += (facingRight ? 1 : -1) * nudge;
         stingerY += nudge;
 
-        // BuzzBomberShot is top-left anchored at (worldX, worldY), not centred - offset by half its
-        // tile-sized footprint so its visual centre lands on the stinger tip
+        // the shot is placed by its top-left corner: centre it on the stinger
         int half = GameConstants.TILE_SIZE / 2;
         world.spawnItem(new BuzzBomberShot(stingerX - half, stingerY - half, facingRight ? 1 : -1));
     }

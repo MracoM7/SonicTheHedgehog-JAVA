@@ -5,11 +5,8 @@ import java.awt.Graphics2D;
 import jsonic.view.snapshot.PlayRenderSnapshot;
 
 /**
- * Scene rendering coordinator for PlayState and states that show the world
- * below an overlay (Pause, GameOver). Fixed draw order: parallax sky,
- * items with renderBehindVisuals (e.g. Spring, hidden behind foliage),
- * level visual art + debug overlay, remaining items, enemies, player.
- * HUD and overlays are GameView's responsibility, not this class's.
+ * Draws the level in this order: parallax background, items behind the level image,
+ * level image, loops (debug), the other items, enemies, player.
  */
 public class LevelRenderer {
 
@@ -23,13 +20,13 @@ public class LevelRenderer {
         draw(g2, snap, true);
     }
 
-    /** @param animate false freezes the player's sprite animation (Pause, Game Over). */
+    /** @param animate false stops the player animation (pause, game over). */
     public void draw(Graphics2D g2, PlayRenderSnapshot snap, boolean animate) {
         tileRenderer.drawParallax(g2, snap);
-        itemRenderer.draw(g2, snap, true); // behind the visual art (e.g. Spring)
+        itemRenderer.draw(g2, snap, true);
         tileRenderer.drawVisuals(g2, snap);
-        loopRenderer.draw(g2, snap); // loop debug overlay (debug mode only)
-        itemRenderer.draw(g2, snap, false); // everything else, in front as before
+        loopRenderer.draw(g2, snap);
+        itemRenderer.draw(g2, snap, false);
         enemyRenderer.draw(g2, snap);
         playerRenderer.draw(g2, snap, animate);
     }

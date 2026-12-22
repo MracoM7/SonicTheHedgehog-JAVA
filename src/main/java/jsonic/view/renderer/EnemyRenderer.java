@@ -9,7 +9,7 @@ import jsonic.view.enemyview.EnemyView;
 import jsonic.view.enemyview.EnemyViewBinder;
 import jsonic.view.snapshot.PlayRenderSnapshot;
 
-/** Draws all visible Enemies: looks up each one's EnemyView (see EnemyViewBinder) and delegates the drawing to it. */
+/** Draws the enemies through their EnemyView. */
 public class EnemyRenderer {
 
     public void draw(Graphics2D g2, PlayRenderSnapshot snap) {

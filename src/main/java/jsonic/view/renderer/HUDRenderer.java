@@ -10,35 +10,33 @@ import jsonic.view.SpriteLoader;
 import jsonic.view.snapshot.PlayRenderSnapshot;
 
 /**
- * Renders the HUD: rings/score/lives/time counters and debug info, all from PlayRenderSnapshot.
- * Labels/digits are sprites, not drawString() — the original HUD font has no system equivalent.
- * RINGS and TIME blink red independently (at 0 rings / last minute) rather than sharing one
- * blink flag like the original did, which was a display bug there, not intentional design.
+ * Draws score, time, rings and lives with sprites cut from the original HUD.
+ * RINGS blinks with 0 rings, TIME in the last minute.
  */
 public class HUDRenderer {
 
-    private static final int GLYPH_WIDTH = 7; // hud_digits.png cell pitch
+    private static final int GLYPH_WIDTH = 7;
     private static final int GLYPH_HEIGHT = 11;
-    private static final int COLON_INDEX = 10; // hud_digits.png: glyphs 0-9 are digits, glyph 10 is ':'
-    private static final int SCALE = 3; // shared by every HUD piece so they all sit on one pixel grid
-    private static final double LIFE_DIGIT_SCALE = SCALE * 0.65; // lives digit reads too large next to the small "x"
+    private static final int COLON_INDEX = 10; // in hud_digits.png, after 0-9
+    private static final int SCALE = GameConstants.SCALE;
+    private static final double LIFE_DIGIT_SCALE = SCALE * 0.65; // smaller, next to the small "x"
 
-    // Layout in native (pre-SCALE) pixels, multiplied by SCALE below.
+    // layout in original pixels
     private static final int MARGIN_X_NATIVE = 10;
     private static final int ROW_Y_SCORE_NATIVE = 10;
     private static final int ROW_Y_TIME_NATIVE = 30;
     private static final int ROW_Y_RINGS_NATIVE = 50;
     private static final int DIGIT_COLUMN_X_NATIVE = 65;
     private static final int LIVES_MARGIN_NATIVE = 10;
-    private static final int LIVES_ICON_GAP_NATIVE = 4; // icon -> "SONIC" label
-    private static final int LIVES_ROW_GAP_NATIVE = 2; // "SONIC" -> "x N" row, and "x" -> digit
+    private static final int LIVES_ICON_GAP_NATIVE = 4;
+    private static final int LIVES_ROW_GAP_NATIVE = 2;
 
     private static final int ROW_Y_DEBUG_FPS_NATIVE = 95;
     private static final int ROW_Y_DEBUG_X_NATIVE = 110;
     private static final int ROW_Y_DEBUG_Y_NATIVE = 125;
 
-    private static final int TIME_WARNING_FRAMES = GameConstants.TIME_LIMIT_FRAMES - 60 * GameConstants.FPS; // last minute before the limit
-    private static final int BLINK_INTERVAL_FRAMES = 16; // ~4 times/sec at 60fps
+    private static final int TIME_WARNING_FRAMES = GameConstants.TIME_LIMIT_FRAMES - 60 * GameConstants.FPS; // last minute
+    private static final int BLINK_INTERVAL_FRAMES = 16;
 
     private final BufferedImage[] digitGlyphs = new BufferedImage[11];
     private BufferedImage labelScore;
@@ -73,7 +71,7 @@ public class HUDRenderer {
 
     public void draw(Graphics2D g2, PlayRenderSnapshot snap) {
 
-        int digitYOffset = (labelRings.getHeight() * SCALE - GLYPH_HEIGHT * SCALE) / 2; // centres shorter digits on the label
+        int digitYOffset = (labelRings.getHeight() * SCALE - GLYPH_HEIGHT * SCALE) / 2; // digits centred on the label
 
         boolean blinkOn = (snap.timeFrames / BLINK_INTERVAL_FRAMES) % 2 == 0;
         boolean ringsWarning = snap.ringCount == 0;
@@ -105,7 +103,7 @@ public class HUDRenderer {
         }
     }
 
-    /** Bottom-left "SONIC x N" indicator: portrait, then "SONIC" above "x N", left-aligned. */
+    /** Lives, bottom left. */
     private void drawLivesIndicator(Graphics2D g2, int lives) {
         int iconX = LIVES_MARGIN_NATIVE * SCALE;
         int iconY = GameConstants.SCREEN_HEIGHT - lifeIcon.getHeight() * SCALE - LIVES_MARGIN_NATIVE * SCALE;
@@ -120,7 +118,7 @@ public class HUDRenderer {
 
         int digitH = (int) Math.round(GLYPH_HEIGHT * LIFE_DIGIT_SCALE);
         int digitX = textX + xChar.getWidth() * SCALE + LIVES_ROW_GAP_NATIVE * SCALE;
-        int digitY = xCharY + (xCharH - digitH) / 2; // centred on the "x" row, not the "SONIC" row above it
+        int digitY = xCharY + (xCharH - digitH) / 2;
         drawBitmapNumber(g2, String.valueOf(lives), digitX, digitY, LIFE_DIGIT_SCALE);
     }
 
@@ -128,10 +126,7 @@ public class HUDRenderer {
         g2.drawImage(label, x, y, label.getWidth() * SCALE, label.getHeight() * SCALE, null);
     }
 
-    /**
-     * Draws digits (and ':') using hud_digits.png glyphs, side by side on
-     * a uniform grid, scaled up by `scale`.
-     */
+    /** Draws digits and ':' with the hud_digits.png sprites. */
     private void drawBitmapNumber(Graphics2D g2, String text, int x, int y, double scale) {
         int cellW = (int) Math.round(GLYPH_WIDTH * scale);
         int digitH = (int) Math.round(GLYPH_HEIGHT * scale);
@@ -151,7 +146,7 @@ public class HUDRenderer {
         }
     }
 
-    /** MM:SS, matching the classic Sonic HUD time format. */
+    /** M:SS */
     private String formatTime(int timeFrames) {
         int totalSeconds = timeFrames / GameConstants.FPS;
         int minutes = totalSeconds / 60;

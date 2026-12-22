@@ -6,26 +6,18 @@ import jsonic.model.physics.IPhysicsWorld.SensorDirection;
 import jsonic.model.physics.IPhysicsWorld.SensorResult;
 import jsonic.utils.GameConstants;
 
-/**
- * A ring knocked loose when the player takes damage with rings > 0 (see
- * Level.scatterRings()). Extends Ring — same sprite/collision — but flies
- * outward under gravity and bounces a few times before settling, vanishing
- * after LIFESPAN_FRAMES if never recollected.
- *
- * Needs IPhysicsWorld for its own ground bounce, injected through the
- * constructor instead of widening Item's interface for one subclass.
- */
+/** A ring lost after a hit: it falls, bounces on the ground and disappears after a while. */
 public class ScatteredRing extends Ring {
 
-    private static final float GRAVITY = (56f / 256f) * GameConstants.SCALE; // same magnitude as Player's
+    private static final float GRAVITY = (56f / 256f) * GameConstants.SCALE; // same as the player
     private static final float BOUNCE_DAMPING = 0.6f; // velocity kept after each bounce
     private static final float HORIZONTAL_DRAG = 0.85f; // per-bounce horizontal slowdown
     private static final float SETTLE_VELOCITY = 1.5f * GameConstants.SCALE; // below this, stop bouncing
-    private static final int LIFESPAN_FRAMES = 180; // 3s @ 60fps, then it vanishes unclaimed
+    private static final int LIFESPAN_FRAMES = 180; // 3s
     private static final int GROUND_LOOK_UP = GameConstants.TILE_SIZE;
-    private static final int GROUND_LOOK_DOWN = GameConstants.TILE_SIZE / 4; // short: a ring falls slowly, doesn't need a full-tile lookahead
+    private static final int GROUND_LOOK_DOWN = GameConstants.TILE_SIZE / 4;
     private static final int SIDE_LOOK_FWD = GameConstants.TILE_SIZE / 4;
-    // rings spawn overlapping the player's own hitbox, so without this delay they'd be instantly re-collected
+    // the rings start on the player, so they can't be collected right away
     private static final int PICKUP_DELAY_FRAMES = 15;
 
     private final IPhysicsWorld world;
@@ -45,7 +37,7 @@ public class ScatteredRing extends Ring {
     @Override
     public void update() {
         if (isCollected) {
-            super.update(); // spark animation plays out and self-deletes; no physics needed anymore
+            super.update(); // only the sparkle
             return;
         }
 
@@ -64,7 +56,7 @@ public class ScatteredRing extends Ring {
             bounceOffGroundIfNeeded();
         }
 
-        super.update(); // spin animation keeps playing throughout the flight/bounce
+        super.update();
     }
 
     private void bounceOffGroundIfNeeded() {
@@ -75,7 +67,7 @@ public class ScatteredRing extends Ring {
             centerX, bottomY, SensorDirection.DOWN, GROUND_LOOK_UP + Math.round(Math.abs(vy)), GROUND_LOOK_DOWN);
         if (!ground.found || bottomY < ground.surface) return;
 
-        worldY -= bottomY - ground.surface; // snap back onto the surface
+        worldY -= bottomY - ground.surface;
 
         if (Math.abs(vy) < SETTLE_VELOCITY && Math.abs(vx) < SETTLE_VELOCITY) {
             settled = true;
@@ -101,7 +93,7 @@ public class ScatteredRing extends Ring {
         boolean tunneled = movingRight ? edgeX > wall.surface : edgeX < wall.surface;
         if (!tunneled) return;
 
-        worldX += wall.surface - edgeX; // snap back onto the surface
+        worldX += wall.surface - edgeX;
         vx = -vx * BOUNCE_DAMPING;
     }
 

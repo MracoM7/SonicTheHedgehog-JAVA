@@ -7,10 +7,10 @@ import jsonic.model.world.Level;
 import jsonic.view.IRenderSnapshot;
 import jsonic.view.snapshot.LevelCompleteRenderSnapshot;
 
-/** Results (Act Clear) screen: shows the score breakdown, waits for Enter, then returns to the title menu. */
+/** Results screen: shows the bonuses and goes back to the menu with Enter. */
 public class LevelCompleteState extends State {
 
-    private static final int WORLD_PHASE_FRAMES = 2 * 60; // world visible for 2s, then solid black
+    private static final int WORLD_PHASE_FRAMES = 2 * 60; // the level stays visible for 2s, then black
 
     private int completeFrames = 0;
 

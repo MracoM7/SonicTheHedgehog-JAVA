@@ -8,10 +8,10 @@ import jsonic.view.SpriteLoader;
 
 public class BuzzBomberView extends EnemyView {
 
-    // native (pre-SCALE) offsets, matching EnemyView's draw() convention
+    // offsets in original pixels
     private static final int WING_OFFSET_X = 4;
     private static final int WING_OFFSET_Y = -4;
-    private static final int EXHAUST_OFFSET_X = 0; // exhaust nub on the underside of the thorax
+    private static final int EXHAUST_OFFSET_X = 0;
     private static final int EXHAUST_OFFSET_Y = 16;
 
     private BufferedImage idleImage;

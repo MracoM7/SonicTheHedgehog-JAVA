@@ -8,11 +8,7 @@ import jsonic.model.input.InputSnapshot;
 import jsonic.view.GameView;
 import jsonic.view.GameWindow;
 
-/**
- * Application entry point (Singleton): builds the window/input machinery once at start(),
- * then drives every fixed-timestep tick (GameLoop.TickListener) by coordinating input,
- * state update, camera update and rendering through ControllerForView.
- */
+/** Singleton that creates the window and the game loop, and runs one tick of the game at a time. */
 public class GameEngine implements IGameEngine, GameLoop.TickListener {
 
     private static GameEngine instance = null;
@@ -33,7 +29,7 @@ public class GameEngine implements IGameEngine, GameLoop.TickListener {
 
         gameView.addKeyListener(inputHandler);
 
-        // F11 fullscreen toggle: a window-management concern, not gameplay input
+        // F11 is a window command, not game input
         gameView.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {

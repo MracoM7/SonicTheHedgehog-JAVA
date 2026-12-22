@@ -8,13 +8,13 @@ import jsonic.view.SpriteLoader;
 
 public class MotobugView extends EnemyView {
 
-    private static final int FRAME_SIZE = 48; // motobug.png is a 4x48x32 strip, one walk cycle
+    private static final int FRAME_SIZE = 48;
     private static final int FRAME_COUNT = 4;
 
-    private static final int SMOKE_FRAME_SIZE = 8; // motobug_smoke.png is a 3x8x8 strip
+    private static final int SMOKE_FRAME_SIZE = 8;
     private static final int SMOKE_FRAME_COUNT = 3;
 
-    // exhaust attachment point relative to the sprite's top-left corner, tuned by eye
+    // where the smoke comes out, chosen by eye
     private static final int SMOKE_OFFSET_X = -12;
     private static final int SMOKE_OFFSET_Y = 12;
 
@@ -22,7 +22,7 @@ public class MotobugView extends EnemyView {
     private BufferedImage[] smokeFrames;
 
     public MotobugView() {
-        BufferedImage sheet = SpriteLoader.load(getClass(), "/res/sprites/enemies/motobug.png"); // faces right by default
+        BufferedImage sheet = SpriteLoader.load(getClass(), "/res/sprites/enemies/motobug.png"); // facing right
         if (sheet != null) {
             frames = new BufferedImage[FRAME_COUNT];
             for (int i = 0; i < FRAME_COUNT; i++) {

@@ -15,14 +15,12 @@ import jsonic.utils.LevelRegistry;
 import jsonic.view.SpriteLoader;
 import jsonic.view.snapshot.PlayRenderSnapshot;
 
-/** Draws the level map: visual background, parallax and debug overlay. Reads everything from the snapshot, no persistent Model reference. */
+/** Draws the level image, the parallax background and, in debug mode, the shape of the tiles. */
 public class TileRenderer {
 
     private final ParallaxRenderer parallaxRenderer = new ParallaxRenderer();
 
-    // Each level's background art, owned by the View: the Model and LevelConfig only know its
-    // path (and LevelConfig its size). Loaded up front, so the large image is never decoded
-    // on the paint thread the moment a level first appears.
+    // level images, loaded in advance so a big image is not decoded while drawing
     private final Map<String, BufferedImage> levelArt = new HashMap<>();
 
     public TileRenderer() {
@@ -34,17 +32,12 @@ public class TileRenderer {
         return levelArt.computeIfAbsent(path, p -> SpriteLoader.load(TileRenderer.class, p));
     }
 
-    // draw
-
-    /** Parallax skybox, drawn before anything else so items can sit behind the level's visual art. */
+    /** Drawn first, so some items can stay behind the level image. */
     public void drawParallax(Graphics2D g2, PlayRenderSnapshot snap) {
         parallaxRenderer.draw(g2, snap.config.backgroundsFolder, snap.cameraX, snap.timeFrames);
     }
 
-    /**
-     * Level's visual foreground art plus the debug tile overlay. Scaled from the image's own
-     * native size, not the fixed world constants, so a smaller level's art doesn't stretch past its real extent.
-     */
+    /** The level image and, in debug mode, the tiles. */
     public void drawVisuals(Graphics2D g2, PlayRenderSnapshot snap) {
         BufferedImage art = loadLevelArt(snap.config.backgroundImagePath);
         if (art != null) {
@@ -56,26 +49,22 @@ public class TileRenderer {
         }
     }
 
-    private static final int CHUNK_WIDTH = 2048; // comfortably under common GPU texture-size limits (4096/8192)
+    private static final int CHUNK_WIDTH = 2048; // below the texture limit of the graphics cards (4096 or 8192)
 
-    private BufferedImage chunkedSource; // identity check: which image chunks[] was built from
+    private BufferedImage chunkedSource; // the image chunks[] comes from
     private BufferedImage[] chunks;
 
-    /**
-     * Draws only the on-screen slice, from pre-split chunks instead of the original 9088px-wide
-     * image directly — that went blank in fullscreen past a few thousand pixels of scroll, since
-     * the art exceeds the texture-size limit some GPUs enforce.
-     */
+    /** Draws only the visible part, from the chunks (see the fullscreen problem in the tesina). */
     private void drawBackgroundImage(Graphics2D g2, BufferedImage image, int cameraX, int cameraY) {
         int scale = GameConstants.SCALE;
         BufferedImage[] imgChunks = getChunks(image);
 
-        // Visible slice, in the image's own native (unscaled) pixels.
+        // visible part, in image pixels
         int srcX1 = Math.max(0, cameraX / scale);
         int srcY1 = Math.max(0, cameraY / scale);
         int srcX2 = Math.min(image.getWidth(), (cameraX + GameConstants.SCREEN_WIDTH) / scale + 1);
         int srcY2 = Math.min(image.getHeight(), (cameraY + GameConstants.SCREEN_HEIGHT) / scale + 1);
-        if (srcX1 >= srcX2 || srcY1 >= srcY2) return; // camera fully outside the art
+        if (srcX1 >= srcX2 || srcY1 >= srcY2) return;
 
         int firstChunk = srcX1 / CHUNK_WIDTH;
         int lastChunk = (srcX2 - 1) / CHUNK_WIDTH;
@@ -84,7 +73,7 @@ public class TileRenderer {
             BufferedImage chunk = imgChunks[i];
             int chunkOffsetX = i * CHUNK_WIDTH;
 
-            // This chunk's share of the visible slice, in the chunk's own local pixels.
+            // part of this chunk that is visible
             int cSrcX1 = Math.max(srcX1, chunkOffsetX) - chunkOffsetX;
             int cSrcX2 = Math.min(srcX2, chunkOffsetX + chunk.getWidth()) - chunkOffsetX;
 
@@ -97,7 +86,7 @@ public class TileRenderer {
         }
     }
 
-    /** Splits the art into independent CHUNK_WIDTH-wide images, cached per distinct source. */
+    /** Cuts the image into CHUNK_WIDTH wide pieces, once per image. */
     private BufferedImage[] getChunks(BufferedImage source) {
         if (source == chunkedSource) return chunks;
 
@@ -117,7 +106,7 @@ public class TileRenderer {
         return chunks;
     }
 
-    // debug colors - one per tile ID, a View concern (moved here from the Model's TileType)
+    // debug colours, one per tile ID
 
     private static final Color[] DEBUG_COLORS = {
         new Color(0x1A, 0x1A, 0x1A, 160), // 0 FULL - black
@@ -172,7 +161,7 @@ public class TileRenderer {
                 int worldX = col * GameConstants.TILE_SIZE;
                 int worldY = row * GameConstants.TILE_SIZE;
 
-                // Frustum culling: skip tiles outside the viewport
+                // only the visible tiles
                 if (!isVisible(worldX, worldY, cameraX, cameraY))
                     continue;
 
@@ -185,10 +174,7 @@ public class TileRenderer {
         }
     }
 
-    /**
-     * Draws the tile's physical shape using the same heightmap as the physics engine.
-     * "What you see = what the player feels under their feet."
-     */
+    /** Draws the shape of a tile with the same heightmap used by the physics. */
     private void drawTileShape(Graphics2D g2, int tileID, int screenX, int screenY) {
         final int TS = GameConstants.TILE_SIZE;
 

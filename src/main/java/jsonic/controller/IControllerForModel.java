@@ -3,7 +3,7 @@ package jsonic.controller;
 import jsonic.model.world.Level;
 import jsonic.utils.LevelConfig;
 
-/** Boundary interface for ControllerForModel — the only way the rest of the system reaches the Model. */
+/** Interface of ControllerForModel: the only way to reach the Model. */
 public interface IControllerForModel {
 
     public Level getLevel();

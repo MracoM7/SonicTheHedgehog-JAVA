@@ -7,7 +7,7 @@ import jsonic.model.world.Level;
 import jsonic.utils.GameConstants;
 import jsonic.view.IRenderSnapshot;
 
-/** Active gameplay: advances the Level each tick and reacts to pause/game-over/level-complete. */
+/** The game itself: updates the Level and moves to pause, game over or level complete. */
 public class PlayState extends State {
 
     public PlayState(IControllerForView controllerForView, IControllerForModel controllerForModel, StateManager stateManager) {

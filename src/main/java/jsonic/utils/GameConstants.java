@@ -1,6 +1,6 @@
 package jsonic.utils;
 
-/** Shared sizing and timing constants used across all three layers. */
+/** Sizes and times used by Model, View and Controller. */
 public final class GameConstants {
 
     private GameConstants() {}
@@ -10,7 +10,7 @@ public final class GameConstants {
     public static final int SCALE = 3;
     public static final int TILE_SIZE = ORIGINAL_TILE_SIZE * SCALE; // 48px
 
-    // screen — matches the real Genesis resolution (320x224px = 20x14 tiles of 16px)
+    // screen: 320x224 original pixels, 20x14 tiles
     public static final int MAX_SCREEN_COL = 20;
     public static final int MAX_SCREEN_ROW = 14;
     public static final int SCREEN_WIDTH = TILE_SIZE * MAX_SCREEN_COL; // 960px
@@ -24,9 +24,8 @@ public final class GameConstants {
 
     // timing
     public static final int FPS = 60;
-    public static final int TIME_LIMIT_FRAMES = 10 * 60 * FPS; // 10:00 forces a time over; shared with HUDRenderer's TIME blink threshold
+    public static final int TIME_LIMIT_FRAMES = 10 * 60 * FPS; // 10:00, time over
 
     // debug
-    public static final boolean DEBUG_ENABLED = true; // flip to false and rebuild for a public jar without the overlay
-
+    public static final boolean DEBUG_ENABLED = true; // false in the jar
 }

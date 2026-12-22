@@ -5,7 +5,7 @@ import jsonic.controller.IControllerForView;
 import jsonic.model.input.InputSnapshot;
 import jsonic.view.IRenderSnapshot;
 
-/** Holds the single active State and switches it on request (setState()), by numeric ID. */
+/** Holds the current State and changes it. */
 public class StateManager {
 
     public static final int MENU_STATE = 0;

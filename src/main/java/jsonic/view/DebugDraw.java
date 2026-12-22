@@ -4,11 +4,7 @@ import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.Stroke;
 
-/**
- * Shared drawing for the physics debug overlay (hitbox/loop borders): Graphics2D's own stroke is
- * centered on the path, so a thicker one grows both in and out of the true collision boundary.
- * These grow only inward instead, keeping the outer edge exactly on the real hitbox/radius.
- */
+/** Thick borders for the debug mode, drawn inward so the outer edge is the real hitbox. */
 public final class DebugDraw {
 
     public static final float HITBOX_BORDER_THICKNESS = 3f;

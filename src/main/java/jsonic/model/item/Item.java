@@ -5,34 +5,25 @@ import java.awt.Rectangle;
 import jsonic.model.entity.ICollector;
 import jsonic.utils.GameConstants;
 
-/**
- * Base class for every interactive object in the world. Positioned by
- * Level.loadLevel(); update() runs every frame, onCollision() fires when
- * the player touches it. Holds no sprite/image data — that lives entirely
- * in view.itemview (one ItemView per concrete subclass, looked up by
- * ItemViewBinder), so the Model package has zero dependency on AWT
- * graphics types.
- */
+/** Base class of the objects in the level. The sprites are in view.itemview. */
 public class Item {
 
-    public String name;
-
-    // tiles tall (aspect preserved, bottom-anchored); Goal and others override it
+    // drawn height in tiles, bottom-anchored
     public float renderHeightTiles = 1f;
 
-    // width-driven alternative to renderHeightTiles (0 = disabled); used by Spring
+    // drawn width in tiles instead of the height (0 = not used)
     public float renderWidthTiles = 0f;
 
-    // true = draw behind the level's visual layer instead of in front; used by Spring
+    // drawn behind the level image
     public boolean renderBehindVisuals = false;
 
-    // horizontal squish factor for ItemRenderer, 1 = normal width; used by Goal
+    // horizontal scale, used by the Goal spin
     public float scaleX = 1f;
 
-    // false mirrors the sprite; used by BuzzBomberShot for a leftward shot
+    // false mirrors the sprite
     public boolean facingRight = true;
 
-    // fixed WxH tile footprint, top-left anchored, overrides renderHeightTiles when set
+    // fixed size in tiles, top-left anchored; overrides renderHeightTiles
     public int fixedFootprintWidthTiles  = 0;
     public int fixedFootprintHeightTiles = 0;
 
@@ -41,18 +32,16 @@ public class Item {
 
     public Rectangle solidArea = new Rectangle(0, 0, GameConstants.TILE_SIZE, GameConstants.TILE_SIZE);
 
-    // true = onCollision() only fires when the player lands on top, not from
-    // the side; see Level.checkItemCollisions(). Used by Spring and Spike.
+    // onCollision() only when the player comes from above (Spring, Spike)
     public boolean requireLandingFromAbove = false;
 
     public boolean isCollected = false;
     public boolean pendingDelete = false;
 
     public void update() {
-        // no-op by default; subclasses override for animation
     }
 
-    /** Called by Level on contact with the player. No-op by default. */
+    /** Called by Level when the player touches the item. */
     public void onCollision(ICollector collector) {
     }
 }

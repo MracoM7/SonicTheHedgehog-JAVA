@@ -6,12 +6,10 @@ import jsonic.model.item.Item;
 import jsonic.model.item.Ring;
 import jsonic.view.SpriteLoader;
 
-/** Shared by Ring and ScatteredRing (same sprite/animation, see ItemViewBinder). */
+/** View of Ring and ScatteredRing. */
 public class RingView extends ItemView {
 
-    // ring.png is a single strip of all 8 frames (4 spin + 4 spark), each its own native
-    // width — the mid-spin frame is edge-on and narrower than the rest, hence a per-frame
-    // width array instead of a fixed size.
+    // ring.png has 8 frames (4 spin, 4 sparkle) of different widths
     private static final int[] FRAME_WIDTHS = {16, 16, 8, 16, 16, 16, 16, 16};
 
     private BufferedImage[] ringFrames;

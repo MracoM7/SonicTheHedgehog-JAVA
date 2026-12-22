@@ -3,21 +3,11 @@ package jsonic.model.item;
 import jsonic.model.entity.ICameraTarget;
 import jsonic.utils.GameConstants;
 
-/**
- * One log of a Bridge (see TileID.BRIDGE_LEFT_POST/BRIDGE_RIGHT_POST).
- * Purely visual sag: the row is solid FULL ground (Level.spawnBridge()),
- * this log only draws lower the closer the player is horizontally,
- * tapering to flat within SAG_SPREAD tiles. Recomputed every frame from
- * the player's live X, nothing persisted.
- *
- * Takes ICameraTarget instead of Player so this package doesn't depend
- * on the entity package's concrete classes. Static sprite — see
- * view.itemview.BridgeLogView.
- */
+/** A bridge log. It bends under the player only graphically: the ground below is FULL tiles. */
 public class BridgeLog extends Item {
 
-    private static final float MAX_SAG = 4f * GameConstants.SCALE; // px of dip under the player
-    private static final float SAG_SPREAD = 3f; // tile-widths either side
+    private static final float MAX_SAG = 4f * GameConstants.SCALE; // pixels
+    private static final float SAG_SPREAD = 3f; // tiles on each side
 
     private final ICameraTarget target;
     private final int restY;
@@ -27,7 +17,6 @@ public class BridgeLog extends Item {
         this.worldX = worldX;
         this.worldY = worldY;
         this.restY = worldY;
-        name = "BridgeLog";
     }
 
     @Override
@@ -37,6 +26,6 @@ public class BridgeLog extends Item {
         worldY = restY + Math.round(MAX_SAG * sagAmount);
     }
 
-    /** Current sag below rest position; lets PlayerRenderer sink Sonic by the same amount. */
+    /** How much the log is bent; PlayerRenderer lowers the player by the same amount. */
     public int getSagOffset() { return worldY - restY; }
 }

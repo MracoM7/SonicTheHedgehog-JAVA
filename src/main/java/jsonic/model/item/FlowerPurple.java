@@ -1,25 +1,15 @@
 package jsonic.model.item;
 
-/**
- * Purely decorative Green Hill Zone flower: bobs up and down through its
- * 3 traced frames (bottom-anchored, stem stays planted). Ping-pongs
- * 0-1-2-1-... instead of looping so the motion doesn't snap on the wrap.
- *
- * Takes a phase at construction so the two markers (FLOWER_PURPLE_A/B_SPAWN)
- * start half a cycle apart, matching the original's alternating look.
- * Never interacts with the player. Sprite frames live in
- * view.itemview.FlowerPurpleView.
- */
+/** Decorative flower that moves up and down. The two markers A and B start half a cycle apart. */
 public class FlowerPurple extends Item {
 
-    private static final int[] PINGPONG = {0, 1, 2, 1}; // frame index per step
-    private static final int BOB_FRAME_HOLD = 14; // ticks per step, slower than the yellow spin
+    private static final int[] PINGPONG = {0, 1, 2, 1}; // frames 0-1-2-1
+    private static final int BOB_FRAME_HOLD = 14; // ticks per step
 
     private int spriteCounter = 0;
     public int stepIndex;
 
     public FlowerPurple(boolean altPhase) {
-        name = "FlowerPurple";
         fixedFootprintWidthTiles = 2;
         fixedFootprintHeightTiles = 3;
         stepIndex = altPhase ? PINGPONG.length / 2 : 0;
@@ -34,7 +24,7 @@ public class FlowerPurple extends Item {
         }
     }
 
-    /** Which sprite frame FlowerPurpleView should show right now. */
+    /** Frame to draw. */
     public int getCurrentFrameIndex() {
         return PINGPONG[stepIndex];
     }

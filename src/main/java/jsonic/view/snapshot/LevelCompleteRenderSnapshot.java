@@ -2,17 +2,11 @@ package jsonic.view.snapshot;
 
 import jsonic.view.IRenderSnapshot;
 
-/**
- * Snapshot for the level-complete (results) screen (LevelCompleteState).
- *
- * Carries the frozen world (same data as PlayRenderSnapshot, same pattern as Pause/GameOver/
- * StageIntro) since the per-level passed-card art is revealed over it, the same way the stage
- * intro's splash card is — just with the two phases reversed (world first, then solid black).
- */
+/** Snapshot of the results screen: first over the frozen level, then over black. */
 public final class LevelCompleteRenderSnapshot implements IRenderSnapshot {
 
     public final PlayRenderSnapshot gameSnapshot;
-    public final boolean showWorld; // true: frozen world behind the card art. false: black backdrop.
+    public final boolean showWorld; // false: black background
 
     public final int timeBonus;
     public final int ringBonus;

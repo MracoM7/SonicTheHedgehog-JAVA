@@ -16,7 +16,7 @@ public class FlowerYellowView extends ItemView {
         BufferedImage sheet = SpriteLoader.load(getClass(), "/res/sprites/items/flower_yellow.png");
         if (sheet == null) return;
 
-        int cell = sheet.getHeight(); // square cells, packed left to right
+        int cell = sheet.getHeight(); // square frames side by side
         frames = new BufferedImage[FRAME_COUNT];
         for (int i = 0; i < FRAME_COUNT; i++) {
             frames[i] = sheet.getSubimage(i * cell, 0, cell, cell);

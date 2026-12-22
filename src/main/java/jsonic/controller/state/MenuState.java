@@ -8,15 +8,15 @@ import jsonic.view.IRenderSnapshot;
 import jsonic.view.audio.AudioManager;
 import jsonic.view.snapshot.MenuRenderSnapshot;
 
-/** Title screen: picks a level with Up/Down (see LevelRegistry.ALL) and starts the stage intro on Enter. */
+/** Title screen: choose the level with Up/Down and start it with Enter. */
 public class MenuState extends State {
 
-    private int selectedOption = 0; // index into LevelRegistry.ALL
-    private int animTimer = 0; // frames since entering the menu — drives the title screen's "PRESS START" blink
+    private int selectedOption = 0; // index in LevelRegistry.ALL
+    private int animTimer = 0; // for the blinking text
 
     public MenuState(IControllerForView controllerForView, IControllerForModel controllerForModel, StateManager stateManager) {
         super(controllerForView, controllerForModel, stateManager);
-        AudioManager.playMusic(LevelRegistry.LEVEL_01.musicPath); // menu music, reuses LEVEL_01's track
+        AudioManager.playMusic(LevelRegistry.LEVEL_01.musicPath); // same music as the first level
     }
 
     @Override

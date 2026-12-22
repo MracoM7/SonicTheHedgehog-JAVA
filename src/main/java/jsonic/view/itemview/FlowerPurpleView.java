@@ -14,7 +14,7 @@ public class FlowerPurpleView extends ItemView {
         BufferedImage sheet = SpriteLoader.load(getClass(), "/res/sprites/items/flower_purple.png");
         if (sheet == null) return;
 
-        int frameCount = 3; // flower_purple.png packs 3 distinct frames; PINGPONG just replays them out of order
+        int frameCount = 3;
         int cellW = sheet.getWidth() / frameCount;
         int cellH = sheet.getHeight();
         frames = new BufferedImage[frameCount];

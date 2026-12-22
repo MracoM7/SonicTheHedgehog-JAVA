@@ -8,11 +8,7 @@ import jsonic.utils.LevelConfig;
 import jsonic.view.IRenderSnapshot;
 import jsonic.view.IView;
 
-/**
- * Singleton owning the Camera and the state machine (StateManager) that models a game
- * session's phases (menu, stage intro, play, pause, game over, level complete). Drives one
- * tick per call: update the current state, update the camera, then render its snapshot.
- */
+/** Singleton with the camera and the state machine of the game phases (menu, intro, play, pause, ...). */
 public class ControllerForView implements IControllerForView {
 
     private static ControllerForView instance = null;

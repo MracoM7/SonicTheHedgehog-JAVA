@@ -11,13 +11,7 @@ import jsonic.model.tile.TileMap;
 import jsonic.utils.LevelConfig;
 import jsonic.view.IRenderSnapshot;
 
-/**
- * Snapshot for the active game state (PlayState).
- *
- * Contains everything that LevelRenderer, PlayerRenderer,
- * ItemRenderer, TileRenderer and HUDRenderer need
- * to draw a complete frame.
- */
+/** Snapshot of the game: everything needed to draw one frame of the level and the HUD. */
 public final class PlayRenderSnapshot implements IRenderSnapshot {
 
     public final Player player;
@@ -54,9 +48,7 @@ public final class PlayRenderSnapshot implements IRenderSnapshot {
             boolean timeOver) {
 
         this.player = player;
-        // Defensive copies: Level keeps mutating items/enemies/loops on the game
-        // loop thread while AWT paints whatever snapshot it was last handed —
-        // a live reference here throws ConcurrentModificationException.
+        // copies of the lists: the game loop changes them while Swing draws
         this.items = new ArrayList<>(items);
         this.enemies = new ArrayList<>(enemies);
         this.tileMap = tileMap;

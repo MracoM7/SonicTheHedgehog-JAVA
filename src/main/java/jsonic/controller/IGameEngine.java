@@ -1,6 +1,6 @@
 package jsonic.controller;
 
-/** Boundary interface for GameEngine — the surface Main uses to start the application. */
+/** Interface of GameEngine. */
 public interface IGameEngine {
 
     public void start();

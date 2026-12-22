@@ -1,11 +1,10 @@
 package jsonic.utils;
 
-/** Every level in the game, as LevelConfig instances. Add a level here and nowhere else. */
+/** The levels of the game. A new level is added only here. */
 public final class LevelRegistry {
 
     private LevelRegistry() {}
 
-    // the one level used for the exam demo
     public static final LevelConfig LEVEL_01 = new LevelConfig(
         "GREEN HILL ZONE",
         "/res/levels/green_hill/map.csv",
@@ -18,26 +17,21 @@ public final class LevelRegistry {
         58  // startRow
     );
 
-    // pure physics test course: every slope angle, a rectangular loop, a full
-    // loop and a semi-loop arc, no background art - meant to run with the debug overlay on
+    // physics test: slopes, loops and semi-loop, to use with the debug mode
     public static final LevelConfig LEVEL_TEST = new LevelConfig(
         "TEST COURSE",
         "/res/levels/test/map.csv",
         null,
-        null, // no parallax scenery for a physics test course
-        null, // no splash card either
+        null,
+        null,
         "/res/levels/test/music.wav",
         "/res/levels/test/passed.png",
         2,  // startCol
-        58  // startRow, same spawn clearance as LEVEL_01
+        58  // startRow
     );
 
-    // Every selectable level, in menu order - the single source of truth MenuState and
-    // TitleRenderer read from, so adding a level here is the only place that needs touching.
-    // LEVEL_TEST only makes sense with the debug overlay available to read it, so it's hidden
-    // from public builds instead of listed there with no way to see what it's testing.
+    // levels in the menu; the test one only with the debug mode
     public static final LevelConfig[] ALL = GameConstants.DEBUG_ENABLED
         ? new LevelConfig[] { LEVEL_01, LEVEL_TEST }
         : new LevelConfig[] { LEVEL_01 };
-
 }

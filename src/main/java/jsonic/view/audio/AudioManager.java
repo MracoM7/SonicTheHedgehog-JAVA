@@ -1,39 +1,44 @@
 package jsonic.view.audio;
 
 import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.FloatControl;
+import javax.sound.sampled.LineEvent;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
 /**
- * Loads and plays every sound in the game: short one-shot sfx and the looping level music. Each
- * sfx's raw bytes are decoded once and cached, but played through a fresh Clip every time, so
- * overlapping instances of the same effect don't cut each other off.
+ * Plays the sound effects, the jingles and the level music. The effects are read once
+ * and kept in memory, but each one plays on its own Clip, so two equal effects don't cut each other.
  */
 public final class AudioManager {
 
     private static final String SFX_PATH = "/res/audio/sfx/";
     private static final String JINGLE_PATH = "/res/audio/jingles/";
 
-    private static final java.util.Map<String, byte[]> sfxCache = new java.util.HashMap<>();
+    private static final Map<String, byte[]> sfxCache = new HashMap<>();
     private static Clip musicClip;
 
-    // opens/plays sfx and jingle Clips off the game loop thread - see openAndPlay()
-    private static final java.util.concurrent.ExecutorService sfxExecutor =
-        java.util.concurrent.Executors.newCachedThreadPool(r -> {
-            Thread t = new Thread(r, "AudioManager-sfx");
-            t.setDaemon(true);
-            return t;
-        });
+    // opening an audio line takes time, so the effects are opened on these threads, not on the game loop
+    private static final ExecutorService sfxExecutor = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "AudioManager-sfx");
+        t.setDaemon(true);
+        return t;
+    });
 
-    // mute (pause menu option)
     private static boolean muted = false;
-    private static String pendingMusic = null; // last playMusic() request, resumed on unmute
+    private static String pendingMusic = null; // started again when the audio is turned back on
+
+    private AudioManager() {}
 
     public static boolean isMuted() {
         return muted;
@@ -45,43 +50,24 @@ public final class AudioManager {
         else if (pendingMusic != null) playMusic(pendingMusic);
     }
 
-    private AudioManager() {}
-
     public static void playSfx(String name) {
         if (muted) return;
 
-        // computeIfAbsent is cheap after the first call; only opening the line itself (below) moves off-thread.
         byte[] data = sfxCache.computeIfAbsent(name, n -> loadBytes(SFX_PATH + n + ".wav"));
         if (data == null) return;
 
-        sfxExecutor.execute(() -> openAndPlay(name, data));
+        sfxExecutor.execute(() -> {
+            try {
+                playOnce(AudioSystem.getAudioInputStream(new BufferedInputStream(new ByteArrayInputStream(data))));
+            } catch (LineUnavailableException | UnsupportedAudioFileException | IOException e) {
+                System.err.println("AudioManager: failed to play sfx '" + name + "': " + e);
+            }
+        });
     }
 
-    // AudioSystem.getClip()/clip.open() ask the OS for an audio line - real latency, enough to
-    // visibly stutter the game loop if called synchronously there instead of off-thread here.
-    private static void openAndPlay(String name, byte[] data) {
-        try {
-            AudioInputStream ais = AudioSystem.getAudioInputStream(
-                new BufferedInputStream(new java.io.ByteArrayInputStream(data)));
-            Clip clip = AudioSystem.getClip();
-            clip.open(ais);
-            clip.addLineListener(event -> {
-                if (event.getType() == javax.sound.sampled.LineEvent.Type.STOP) {
-                    clip.close();
-                }
-            });
-            clip.start();
-        } catch (LineUnavailableException | UnsupportedAudioFileException | IOException e) {
-            System.err.println("AudioManager: failed to play sfx '" + name + "': " + e);
-        }
-    }
-
-    /**
-     * Starts looping music from a full classpath resource path (each level owns its own
-     * track, see LevelConfig.musicPath), replacing whatever was already playing.
-     */
+    /** Plays a music in a loop, in place of the current one. */
     public static void playMusic(String path) {
-        pendingMusic = path; // remembered even while muted, so unmute resumes it
+        pendingMusic = path;
         stopMusic();
         if (muted || path == null) return;
         try (InputStream raw = AudioManager.class.getResourceAsStream(path)) {
@@ -92,14 +78,14 @@ public final class AudioManager {
             AudioInputStream ais = AudioSystem.getAudioInputStream(new BufferedInputStream(raw));
             musicClip = AudioSystem.getClip();
             musicClip.open(ais);
-            setVolume(musicClip, -8f); // background music sits under sfx, not over it
+            setVolume(musicClip, -8f); // music lower than the effects
             musicClip.loop(Clip.LOOP_CONTINUOUSLY);
         } catch (LineUnavailableException | UnsupportedAudioFileException | IOException e) {
             System.err.println("AudioManager: failed to play music '" + path + "': " + e);
         }
     }
 
-    /** Stops whatever music is playing and plays a one-shot jingle from res/audio/jingles/ (e.g. the level-clear tally) — never loops. */
+    /** Stops the music and plays a jingle once (e.g. the end of the act). */
     public static void playJingle(String name) {
         stopMusic();
         if (muted) return;
@@ -108,15 +94,7 @@ public final class AudioManager {
                 System.err.println("AudioManager: jingle not found: " + name);
                 return;
             }
-            AudioInputStream ais = AudioSystem.getAudioInputStream(new BufferedInputStream(raw));
-            Clip clip = AudioSystem.getClip();
-            clip.open(ais);
-            clip.addLineListener(event -> {
-                if (event.getType() == javax.sound.sampled.LineEvent.Type.STOP) {
-                    clip.close();
-                }
-            });
-            clip.start();
+            playOnce(AudioSystem.getAudioInputStream(new BufferedInputStream(raw)));
         } catch (LineUnavailableException | UnsupportedAudioFileException | IOException e) {
             System.err.println("AudioManager: failed to play jingle '" + name + "': " + e);
         }
@@ -128,6 +106,16 @@ public final class AudioManager {
             musicClip.close();
             musicClip = null;
         }
+    }
+
+    // plays a sound on a new Clip, closed when it ends
+    private static void playOnce(AudioInputStream ais) throws LineUnavailableException, IOException {
+        Clip clip = AudioSystem.getClip();
+        clip.open(ais);
+        clip.addLineListener(event -> {
+            if (event.getType() == LineEvent.Type.STOP) clip.close();
+        });
+        clip.start();
     }
 
     private static void setVolume(Clip clip, float decibels) {

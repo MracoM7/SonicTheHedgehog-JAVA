@@ -8,7 +8,7 @@ import jsonic.model.physics.IPhysicsWorld.SensorDirection;
 import jsonic.model.physics.IPhysicsWorld.SensorResult;
 import jsonic.utils.GameConstants;
 
-/** Owns the level's tile grid (loaded from a CSV) and answers every terrain query Player needs: surface/ceiling/wall lookups and sensor casts, via IPhysicsWorld. */
+/** The tile grid of a level, read from a CSV file, and the sensor casts on it. */
 public class TileMap {
 
     private final int[][] mapTileNum;
@@ -19,13 +19,13 @@ public class TileMap {
     public TileMap(String mapCsvPath) {
         this.mapCsvPath = mapCsvPath;
         this.mapTileNum = new int[GameConstants.MAX_WORLD_COL][GameConstants.MAX_WORLD_ROW];
-        // int[][] defaults to 0 (TileID.FULL, solid) - fill with AIR first so a CSV smaller
-        // than the full grid leaves the uncovered area open instead of silently solid
+        // 0 is FULL, so start from AIR: cells missing from the CSV stay empty
         for (int[] column : mapTileNum) java.util.Arrays.fill(column, TileID.AIR);
         loadMap(mapCsvPath);
     }
 
-    // loading and reloading
+    // loading
+
     private void loadMap(String filePath) {
         try (InputStream is = getClass().getResourceAsStream(filePath)) {
             if (is == null) {
@@ -40,8 +40,7 @@ public class TileMap {
                     break;
 
                 if (line.trim().isEmpty()) {
-                    // Ignore blank lines in CSV (tolerate trailing newline)
-                    row--; // retry filling this row with the next non-empty line
+                    row--; // skip blank lines
                     continue;
                 }
 
@@ -50,7 +49,7 @@ public class TileMap {
                     if (col < tokens.length) {
                         String tok = tokens[col].trim();
                         if (tok.isEmpty())
-                            continue; // skip empty cells
+                            continue;
                         mapTileNum[col][row] = Integer.parseInt(tok);
                     }
                 }
@@ -90,8 +89,9 @@ public class TileMap {
                 row < 0 || row >= GameConstants.MAX_WORLD_ROW;
     }
 
-    // physics api
-    public int getSurfaceY(int worldX, int worldY) {
+    // surfaces
+
+    private int getSurfaceY(int worldX, int worldY) {
         int tileID = getTileIdAt(worldX, worldY);
         if (tileID == TileID.AIR)
             return TileID.NO_SURFACE;
@@ -114,9 +114,7 @@ public class TileMap {
         return tileY + hm[resolveLocalX(tileID, worldX)];
     }
 
-    // Column within the tile's own heightmap for a given world X. 22.5° slopes share their
-    // heightmap across a pair of tiles (see TileType), so worldX must first be halved into
-    // that pair's own local space; every other sloped tile just wraps to its own width.
+    // heightmap column for worldX; a 22.5° slope spreads its heightmap over two tiles
     private int resolveLocalX(int tileID, int worldX) {
         int localX;
         if (tileID == TileID.SLOPE_R_22 || tileID == TileID.SLOPE_L_22) {
@@ -127,22 +125,20 @@ public class TileMap {
         return Math.max(0, Math.min(GameConstants.TILE_SIZE - 1, localX));
     }
 
-    // true if a FULL tile is a lone one-row platform (air above AND below) - checking only "air
-    // above" would also match the top tile of a taller stack, which is still solid underneath
+    // a FULL tile with air above and below is a platform you can jump through
     private boolean isOneRowThickFull(int worldX, int tileY) {
         return getTileIdAt(worldX, tileY - GameConstants.TILE_SIZE) == TileID.AIR
             && getTileIdAt(worldX, tileY + GameConstants.TILE_SIZE) == TileID.AIR;
     }
 
-    public int getCeilingSurfaceY(int worldX, int worldY) {
+    private int getCeilingSurfaceY(int worldX, int worldY) {
         int tileID = getTileIdAt(worldX, worldY);
         if (tileID == TileID.AIR)
             return TileID.NO_SURFACE;
 
         int tileY = (worldY / GameConstants.TILE_SIZE) * GameConstants.TILE_SIZE;
 
-        // One-way platforms (THREE_FOUR/HALF/ONE_FOUR, or a one-row-thick FULL) are solid for
-        // landing only, never as a ceiling from below.
+        // platforms (THREE_FOUR, HALF, ONE_FOUR, one-row FULL) are never a ceiling
         if (tileID == TileID.FULL) {
             if (isOneRowThickFull(worldX, tileY)) return TileID.NO_SURFACE;
             return tileY + GameConstants.TILE_SIZE - 1;
@@ -160,7 +156,6 @@ public class TileMap {
             int lookBack, int lookFwd) {
 
         boolean vertical = (dir == SensorDirection.DOWN || dir == SensorDirection.UP);
-        // sign: advancement direction of the sensor along the cast axis
         int sign = (dir == SensorDirection.DOWN || dir == SensorDirection.RIGHT) ? +1 : -1;
 
         int fixed = vertical ? tipX : tipY; // axis perpendicular to the cast
@@ -170,7 +165,7 @@ public class TileMap {
 
         int bestSurface = TileID.NO_SURFACE;
         float bestAngle = 0f;
-        int bestProj = Integer.MAX_VALUE; // min(sign*surface) = surface hit first
+        int bestProj = Integer.MAX_VALUE; // smallest sign*surface = hit first
 
         int cellLo = winLo / GameConstants.TILE_SIZE;
         int cellHi = winHi / GameConstants.TILE_SIZE;
@@ -185,7 +180,6 @@ public class TileMap {
                         : getCeilingSurfaceY(fixed, probe);
                 tileID = getTileIdAt(fixed, probe);
             } else {
-                // castRight==true: look for the left face of the wall to the right
                 surface = getSurfaceX(probe, fixed, sign > 0);
                 tileID = getTileIdAt(probe, fixed);
             }
@@ -195,7 +189,7 @@ public class TileMap {
             if (surface < winLo || surface > winHi)
                 continue;
 
-            int proj = sign * surface; // smaller = hit first along dir
+            int proj = sign * surface;
             if (proj < bestProj) {
                 bestProj = proj;
                 bestSurface = surface;
@@ -208,7 +202,7 @@ public class TileMap {
         return new SensorResult(true, bestSurface, bestAngle);
     }
 
-    public int getSurfaceX(int worldX, int worldY, boolean castRight) {
+    private int getSurfaceX(int worldX, int worldY, boolean castRight) {
         int tileID = getTileIdAt(worldX, worldY);
         if (tileID == TileID.AIR)
             return TileID.NO_SURFACE;
@@ -217,13 +211,13 @@ public class TileMap {
         int tileY = (worldY / GameConstants.TILE_SIZE) * GameConstants.TILE_SIZE;
         int localY = worldY % GameConstants.TILE_SIZE;
 
-        // A one-row-thick FULL tile has no side collision either, same jump-through reasoning.
+        // a jump-through platform has no sides either
         if (tileID == TileID.FULL) {
             if (isOneRowThickFull(worldX, tileY)) return TileID.NO_SURFACE;
             return castRight ? tileX : tileX + GameConstants.TILE_SIZE - 1;
         }
 
-        // Solid on the side only in the bottom fraction (a step to climb); fully transparent if there's air below.
+        // partial tiles have a side only below their top, and only if they are not a platform
         if (tileID == TileID.THREE_FOUR || tileID == TileID.HALF || tileID == TileID.ONE_FOUR) {
             if (getTileIdAt(worldX, tileY + GameConstants.TILE_SIZE) == TileID.AIR) return TileID.NO_SURFACE;
             if (localY < TileType.getSolidTopOffset(tileID)) return TileID.NO_SURFACE;
@@ -249,6 +243,7 @@ public class TileMap {
     }
 
     // debug
+
     public void toggleDebugMode() {
         debugMode = !debugMode;
     }
@@ -257,7 +252,6 @@ public class TileMap {
         return debugMode;
     }
 
-    // getters
     public int[][] getMapTileNum() {
         return mapTileNum;
     }

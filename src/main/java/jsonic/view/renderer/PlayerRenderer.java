@@ -6,6 +6,7 @@ import java.awt.image.BufferedImage;
 import java.util.List;
 
 import jsonic.model.entity.Player;
+import jsonic.model.entity.Player.PhysicsMode;
 import jsonic.model.entity.Player.PlayerState;
 import jsonic.model.item.BridgeLog;
 import jsonic.model.item.Item;
@@ -16,37 +17,30 @@ import jsonic.view.Fonts;
 import jsonic.view.SpriteLoader;
 import jsonic.view.snapshot.PlayRenderSnapshot;
 
-/**
- * Renders the player and drives its animation frame-advance logic, keeping
- * these rendering counters isolated from the physics engine. Reads
- * everything from PlayRenderSnapshot, no direct controller dependency.
- */
+/** Draws the player and keeps its animation counters, which don't affect the physics. */
 public class PlayerRenderer {
 
-    // animation constants
-    private final int BORED_THRESHOLD = 300;
-    private final int BORED_FRAME_DURATION = 25;
-    // SPG (Animations): held ticks = max(0, N - |speed|) in native px/frame, so both
-    // cycles speed up with ground speed instead of a fixed interval; N differs per animation
-    private final float RUN_ANIM_MAX_NATIVE = 8f;
-    private final float ROLL_JUMP_ANIM_MAX_NATIVE = 4f;
-    private final int BALANCE_ANIM_SPEED = 20; // slow rock side to side
-    private final int SKID_ANIM_SPEED = 6;
-    private final int SKID_POSE_MIN_FRAMES = 15; // isSkidding() can go true for only 2-3 frames at high speed, too brief on its own
-    private final int PUSH_ANIM_SPEED = 8;
-    private final int HURT_ANIM_SPEED = 6;
-    private final float ROTATION_EASE_DEG_PER_FRAME = 9f;
-    private final float Y_EASE_PIXELS_PER_FRAME = 2f * GameConstants.SCALE;
+    private static final int BORED_THRESHOLD = 300;
+    private static final int BORED_FRAME_DURATION = 25;
+    // SPG (Animations): a frame lasts max(0, N - |speed|) ticks, speed in original pixels
+    private static final float RUN_ANIM_MAX_NATIVE = 8f;
+    private static final float ROLL_JUMP_ANIM_MAX_NATIVE = 4f;
+    private static final int BALANCE_ANIM_SPEED = 20;
+    private static final int SKID_ANIM_SPEED = 6;
+    private static final int SKID_POSE_MIN_FRAMES = 15; // a skid can last only 2-3 frames
+    private static final int PUSH_ANIM_SPEED = 8;
+    private static final int HURT_ANIM_SPEED = 6;
+    private static final float ROTATION_EASE_DEG_PER_FRAME = 9f;
+    private static final float Y_EASE_PIXELS_PER_FRAME = 2f * GameConstants.SCALE;
 
-    private final int SPRITE_FEET_OFFSET_NATIVE = 20; // hand-tuned, deliberately not Player.BASE_RADIUS_Y (19)
+    private static final int SPRITE_FEET_OFFSET_NATIVE = 20; // chosen by eye
 
-    // debug overlay
+    // debug
     private static final int SENSOR_LINE_THICKNESS = 5;
     private static final int SENSOR_MARKER_RADIUS = 5;
     private static final float DEBUG_TEXT_SIZE = 15f;
     private static final int DEBUG_TEXT_LINE_HEIGHT = 17;
 
-    // assets & internal state
     private BufferedImage idleSprite;
     private BufferedImage lookingUpSprite;
     private BufferedImage curlingUpSprite;
@@ -61,92 +55,78 @@ public class PlayerRenderer {
     private BufferedImage[] jumpSprites;
     private BufferedImage[] boredSprites;
 
-    // Counters isolated in the Renderer: they do not affect the Model's physics
     private int spriteCounter = 0;
     private int spriteNum = 0;
     private PlayerState previousState = PlayerState.IDLE;
     private float visualAngle = 0f;
     private float visualY = 0f;
-    private float yOffset = 0f; // visualY = player.getY() + yOffset; decays to 0
+    private float yOffset = 0f; // visualY = player y + yOffset, goes back to 0
     private float lastTrueY = 0f;
     private boolean wasOnGround = false;
 
-    // Independent counters for the overlay poses (balance/skid/push/hurt, see selectSprite()).
-    private int balanceCounter, balanceIndex;
-    private int skidCounter, skidIndex;
-    private int skidPoseTimer = 0; // see SKID_POSE_MIN_FRAMES
-    private int pushCounter, pushIndex;
-    private int hurtCounter, hurtIndex;
+    /** Frame counter of a looping animation that restarts when it stops. */
+    private static final class LoopAnim {
+        int counter, index;
 
-    // constructor and initialisation
+        void tick(boolean active, int speed, int length) {
+            if (!active) { counter = 0; index = 0; return; }
+            if (++counter > speed) { index = (index + 1) % length; counter = 0; }
+        }
+    }
+
+    // poses drawn over the base state, see selectSprite()
+    private final LoopAnim balanceAnim = new LoopAnim();
+    private final LoopAnim skidAnim = new LoopAnim();
+    private final LoopAnim pushAnim = new LoopAnim();
+    private final LoopAnim hurtAnim = new LoopAnim();
+    private int skidPoseTimer = 0;
 
     public PlayerRenderer() {
         loadSprites();
     }
 
-    /** Loads the sprite sheet crops; coordinates are hardcoded since the sheet layout never changes. */
+    /** Cuts the poses out of the sprite sheet, at fixed coordinates. */
     private void loadSprites() {
         BufferedImage sheet = SpriteLoader.load(getClass(), "/res/sprites/player/sonic.png");
-        if (sheet != null) {
-            idleSprite = sheet.getSubimage(43, 257, 32, 40);
-            lookingUpSprite = sheet.getSubimage(425, 257, 32, 40);
-            curlingUpSprite = sheet.getSubimage(507, 265, 40, 32);
-            deathSprite = sheet.getSubimage(287, 800, 34, 41);
-            bouncedUpSprite = sheet.getSubimage(597, 253, 24, 48);
+        if (sheet == null) return;
 
-            balanceSprites = new BufferedImage[2];
-            balanceSprites[0] = sheet.getSubimage(463, 439, 38, 40);
-            balanceSprites[1] = sheet.getSubimage(535, 440, 33, 39);
+        idleSprite = sheet.getSubimage(43, 257, 32, 40);
+        lookingUpSprite = sheet.getSubimage(425, 257, 32, 40);
+        curlingUpSprite = sheet.getSubimage(507, 265, 40, 32);
+        deathSprite = sheet.getSubimage(287, 800, 34, 41);
+        bouncedUpSprite = sheet.getSubimage(597, 253, 24, 48);
 
-            skidSprites = new BufferedImage[2];
-            skidSprites[0] = sheet.getSubimage(481, 352, 30, 36);
-            skidSprites[1] = sheet.getSubimage(547, 352, 34, 36);
-
-            pushingSprites = new BufferedImage[4];
-            pushingSprites[0] = sheet.getSubimage(407, 625, 29, 36);
-            pushingSprites[1] = sheet.getSubimage(482, 624, 24, 37);
-            pushingSprites[2] = sheet.getSubimage(548, 625, 28, 36);
-            pushingSprites[3] = sheet.getSubimage(622, 624, 24, 37);
-
-            hurtSprites = new BufferedImage[2];
-            hurtSprites[0] = sheet.getSubimage(39, 811, 40, 28);
-            hurtSprites[1] = sheet.getSubimage(109, 811, 39, 27);
-
-            runSprites = new BufferedImage[6];
-            runSprites[0] = sheet.getSubimage(46, 349, 24, 40);
-            runSprites[1] = sheet.getSubimage(109, 347, 40, 40);
-            runSprites[2] = sheet.getSubimage(178, 348, 32, 40);
-            runSprites[3] = sheet.getSubimage(249, 349, 40, 40);
-            runSprites[4] = sheet.getSubimage(319, 347, 40, 40);
-            runSprites[5] = sheet.getSubimage(390, 348, 40, 40);
-
-            fastSprites = new BufferedImage[4];
-            fastSprites[0] = sheet.getSubimage(39, 532, 32, 40);
-            fastSprites[1] = sheet.getSubimage(109, 532, 32, 40);
-            fastSprites[2] = sheet.getSubimage(179, 533, 32, 39);
-            fastSprites[3] = sheet.getSubimage(249, 532, 32, 40);
-
-            jumpSprites = new BufferedImage[5];
-            jumpSprites[0] = sheet.getSubimage(43, 625, 32, 32);
-            jumpSprites[1] = sheet.getSubimage(113, 625, 32, 32);
-            jumpSprites[2] = sheet.getSubimage(183, 625, 32, 32);
-            jumpSprites[3] = sheet.getSubimage(253, 625, 32, 32);
-            jumpSprites[4] = sheet.getSubimage(323, 625, 32, 32);
-
-            boredSprites = new BufferedImage[4];
-            boredSprites[0] = sheet.getSubimage(129, 257, 32, 40);
-            boredSprites[1] = sheet.getSubimage(199, 257, 32, 40);
-            boredSprites[2] = sheet.getSubimage(269, 257, 32, 40);
-            boredSprites[3] = sheet.getSubimage(339, 257, 32, 40);
-        }
+        balanceSprites = new BufferedImage[] {
+            sheet.getSubimage(463, 439, 38, 40), sheet.getSubimage(535, 440, 33, 39) };
+        skidSprites = new BufferedImage[] {
+            sheet.getSubimage(481, 352, 30, 36), sheet.getSubimage(547, 352, 34, 36) };
+        pushingSprites = new BufferedImage[] {
+            sheet.getSubimage(407, 625, 29, 36), sheet.getSubimage(482, 624, 24, 37),
+            sheet.getSubimage(548, 625, 28, 36), sheet.getSubimage(622, 624, 24, 37) };
+        hurtSprites = new BufferedImage[] {
+            sheet.getSubimage(39, 811, 40, 28), sheet.getSubimage(109, 811, 39, 27) };
+        runSprites = new BufferedImage[] {
+            sheet.getSubimage(46, 349, 24, 40), sheet.getSubimage(109, 347, 40, 40),
+            sheet.getSubimage(178, 348, 32, 40), sheet.getSubimage(249, 349, 40, 40),
+            sheet.getSubimage(319, 347, 40, 40), sheet.getSubimage(390, 348, 40, 40) };
+        fastSprites = new BufferedImage[] {
+            sheet.getSubimage(39, 532, 32, 40), sheet.getSubimage(109, 532, 32, 40),
+            sheet.getSubimage(179, 533, 32, 39), sheet.getSubimage(249, 532, 32, 40) };
+        jumpSprites = new BufferedImage[] {
+            sheet.getSubimage(43, 625, 32, 32), sheet.getSubimage(113, 625, 32, 32),
+            sheet.getSubimage(183, 625, 32, 32), sheet.getSubimage(253, 625, 32, 32),
+            sheet.getSubimage(323, 625, 32, 32) };
+        boredSprites = new BufferedImage[] {
+            sheet.getSubimage(129, 257, 32, 40), sheet.getSubimage(199, 257, 32, 40),
+            sheet.getSubimage(269, 257, 32, 40), sheet.getSubimage(339, 257, 32, 40) };
     }
 
-    // main rendering
+    // drawing
 
     public void draw(Graphics2D g2, PlayRenderSnapshot snap, boolean animate) {
         Player player = snap.player;
 
-        if (animate) updateAnimationLogic(player); // skipped while frozen (Pause, Game Over)
+        if (animate) updateAnimationLogic(player); // false while paused or game over
         BufferedImage image = selectSprite(player);
 
         if (image == null) return;
@@ -157,22 +137,20 @@ public class PlayerRenderer {
 
         updateVisualY(player, snap.items);
 
-        // Logical player centre in screen coordinates
         int screenCenterX = (int) player.getX() - snap.cameraX;
         int screenCenterY = (int) visualY - snap.cameraY;
         int visualOffsetY = SPRITE_FEET_OFFSET_NATIVE * scale;
 
-        // Sprite offset RELATIVE to the player centre (origin = centre)
+        // sprite position relative to the player centre
         int relX = -(spriteW / 2);
         int relY;
         if (player.getCurrentState() == PlayerState.CROUCHING) {
-            relY = player.getCurrentRadiusY() - spriteH; // feet at the bottom edge of the hitbox
+            relY = player.getCurrentRadiusY() - spriteH; // feet on the bottom of the hitbox
         } else {
             relY = -visualOffsetY;
         }
 
-        // Rotation snapped to 45° like the original (jumping/rolling stay upright), eased
-        // toward the target instead of snapping instantly so a tile transition reads as a lean.
+        // rotation in 45° steps (SPG), reached gradually
         Graphics2D gg = (Graphics2D) g2.create();
         gg.translate(screenCenterX, screenCenterY);
         if (shouldRotate(player)) {
@@ -181,11 +159,10 @@ public class PlayerRenderer {
             visualAngle = 0f;
         }
         if (visualAngle != 0f) {
-            // physical angle counter-clockwise (Y up) → screen rotation (Y down) = -angle
+            // the physics angle is counter-clockwise with y up, the screen has y down
             gg.rotate(Math.toRadians(-visualAngle));
         }
 
-        // Horizontal flip when facing left
         if (player.isFacingRight()) {
             gg.drawImage(image, relX, relY, spriteW, spriteH, null);
         } else {
@@ -198,7 +175,7 @@ public class PlayerRenderer {
         }
     }
 
-    /** Rounds to the nearest 45° step; ties break away from 0° instead of always up, or 337.5° would round to upright. */
+    /** Nearest multiple of 45°; ties go away from 0°, so 337.5° doesn't round to upright. */
     private float snapTo45(float angle) {
         float a = ((angle % 360f) + 360f) % 360f;
         float q = a / 45f;
@@ -207,20 +184,18 @@ public class PlayerRenderer {
         return (snapped < 0f) ? snapped + 360f : snapped;
     }
 
-    /** Moves `current` toward `target` by at most `maxDelta` degrees, along the shortest circular path. */
+    /** Moves current toward target by at most maxDelta degrees, the short way round. */
     private float approachAngle(float current, float target, float maxDelta) {
-        float diff = ((target - current + 540f) % 360f) - 180f; // shortest signed diff in (-180,180]
+        float diff = ((target - current + 540f) % 360f) - 180f;
         if (Math.abs(diff) <= maxDelta) return ((target % 360f) + 360f) % 360f;
         float next = current + Math.signum(diff) * maxDelta;
         return ((next % 360f) + 360f) % 360f;
     }
 
     /**
-     * Eases the sprite's drawn Y toward the true position (player.getY() itself is untouched)
-     * so a discrete tile-height step reads as a brief glide, not a pop. Compares the actual Y
-     * change against what smooth ground movement would predict; only the mismatch (a real
-     * step) gets absorbed and decayed, so slopes/loops track exactly. Also applies the nearest
-     * BridgeLog's sag, which is drawn-only.
+     * Smooths the drawn y on a step between two tiles. The y change that the movement along
+     * the surface doesn't explain is absorbed and brought back to zero over a few frames, so
+     * slopes and loops are not affected. Also adds the bend of the nearest bridge log.
      */
     private void updateVisualY(Player player, List<Item> items) {
         float trueY = player.getY();
@@ -237,7 +212,7 @@ public class PlayerRenderer {
         wasOnGround = player.isOnGround();
     }
 
-    /** Sag of the closest BridgeLog within one tile of the player, or 0 if none is that close. */
+    /** Bend of the closest bridge log within one tile, or 0. */
     private int nearestBridgeSag(Player player, List<Item> items) {
         BridgeLog nearest = null;
         float nearestDist = GameConstants.TILE_SIZE;
@@ -252,16 +227,15 @@ public class PlayerRenderer {
         return nearest == null ? 0 : nearest.getSagOffset();
     }
 
-    /** Moves `current` toward `target` by at most `maxDelta`, linearly (no wraparound). */
     private float approachValue(float current, float target, float maxDelta) {
         float diff = target - current;
         if (Math.abs(diff) <= maxDelta) return target;
         return current + Math.signum(diff) * maxDelta;
     }
 
-    /** True if the sprite should rotate with the ground (standing, on ground). */
+    /** The sprite follows the ground angle only on the ground and when not curled. */
     private boolean shouldRotate(Player player) {
-        if (player.isDying())     return false; // always upright, whatever angle the ground was at the moment of death
+        if (player.isDying()) return false;
         if (!player.isOnGround()) return false;
         switch (player.getCurrentState()) {
             case RUNNING:
@@ -270,44 +244,24 @@ public class PlayerRenderer {
             case CROUCHING:
             case BALANCE:
                 return true;
-            default: // JUMPING, ROLLING → ball shape, no rotation
+            default:
                 return false;
         }
     }
 
-    // animation logic
+    // animation
 
     private void updateAnimationLogic(Player player) {
-        // Overlay poses (see selectSprite()) each reset to frame 0 the instant their own condition goes false.
-        if (player.isHitStun()) {
-            hurtCounter++;
-            if (hurtCounter > HURT_ANIM_SPEED) { hurtIndex = (hurtIndex + 1) % hurtSprites.length; hurtCounter = 0; }
-        } else {
-            hurtCounter = 0; hurtIndex = 0;
-        }
-        if (player.isPushing()) {
-            pushCounter++;
-            if (pushCounter > PUSH_ANIM_SPEED) { pushIndex = (pushIndex + 1) % pushingSprites.length; pushCounter = 0; }
-        } else {
-            pushCounter = 0; pushIndex = 0;
-        }
+        hurtAnim.tick(player.isHitStun(), HURT_ANIM_SPEED, hurtSprites.length);
+        pushAnim.tick(player.isPushing(), PUSH_ANIM_SPEED, pushingSprites.length);
+
         if (player.isSkidding()) skidPoseTimer = SKID_POSE_MIN_FRAMES;
         else if (skidPoseTimer > 0) skidPoseTimer--;
+        skidAnim.tick(skidPoseTimer > 0, SKID_ANIM_SPEED, skidSprites.length);
 
-        if (skidPoseTimer > 0) {
-            skidCounter++;
-            if (skidCounter > SKID_ANIM_SPEED) { skidIndex = (skidIndex + 1) % skidSprites.length; skidCounter = 0; }
-        } else {
-            skidCounter = 0; skidIndex = 0;
-        }
-        if (player.getCurrentState() == PlayerState.BALANCE) {
-            balanceCounter++;
-            if (balanceCounter > BALANCE_ANIM_SPEED) { balanceIndex = (balanceIndex + 1) % balanceSprites.length; balanceCounter = 0; }
-        } else {
-            balanceCounter = 0; balanceIndex = 0;
-        }
+        balanceAnim.tick(player.getCurrentState() == PlayerState.BALANCE, BALANCE_ANIM_SPEED, balanceSprites.length);
 
-        // Reset counters when the base state changes (e.g. from JUMPING to RUNNING)
+        // a new state starts from its first frame
         if (player.getCurrentState() != previousState) {
             spriteNum = 0;
             spriteCounter = 0;
@@ -322,34 +276,30 @@ public class PlayerRenderer {
                 spriteNum = (spriteNum + 1) % jumpSprites.length;
                 spriteCounter = 0;
             }
-        } else {
-            if (Math.abs(player.getGSpeed()) > 0.1f) { // below this, treat as stopped rather than an animated crawl
-                float speedNative = Math.abs(player.getGSpeed()) / GameConstants.SCALE;
-                int interval = (int) Math.max(0f, RUN_ANIM_MAX_NATIVE - speedNative);
-                spriteCounter++;
-                if (spriteCounter > interval) {
-                    int maxFrames = (Math.abs(player.getGSpeed()) > player.getFastRunThreshold())
-                        ? fastSprites.length : runSprites.length;
-                    spriteNum = (spriteNum + 1) % maxFrames;
-                    spriteCounter = 0;
-                }
-            } else {
-                if (player.getCurrentState() != PlayerState.IDLE) {
-                    spriteNum = 0; 
-                    spriteCounter = 0;
-                }
+        } else if (Math.abs(player.getGSpeed()) > 0.1f) {
+            float speedNative = Math.abs(player.getGSpeed()) / GameConstants.SCALE;
+            int interval = (int) Math.max(0f, RUN_ANIM_MAX_NATIVE - speedNative);
+            spriteCounter++;
+            if (spriteCounter > interval) {
+                int maxFrames = (Math.abs(player.getGSpeed()) > player.getFastRunThreshold())
+                    ? fastSprites.length : runSprites.length;
+                spriteNum = (spriteNum + 1) % maxFrames;
+                spriteCounter = 0;
             }
+        } else if (player.getCurrentState() != PlayerState.IDLE) {
+            spriteNum = 0;
+            spriteCounter = 0;
         }
     }
 
     private BufferedImage selectSprite(Player player) {
-        if (player.isDying()) return deathSprite; // wins over everything; the model is frozen while dying
+        if (player.isDying()) return deathSprite;
 
-        // Overlay poses (variations of RUNNING/JUMPING, not their own PlayerState) checked first.
-        if (player.isHitStun()) return hurtSprites[hurtIndex];
-        if (player.isBounced())                              return bouncedUpSprite;
-        if (player.isPushing())                              return pushingSprites[pushIndex];
-        if (skidPoseTimer > 0)                                return skidSprites[skidIndex];
+        // poses that are not a PlayerState come first
+        if (player.isHitStun()) return hurtSprites[hurtAnim.index];
+        if (player.isBounced()) return bouncedUpSprite;
+        if (player.isPushing()) return pushingSprites[pushAnim.index];
+        if (skidPoseTimer > 0) return skidSprites[skidAnim.index];
 
         float absVel = Math.abs(player.getGSpeed());
 
@@ -362,11 +312,11 @@ public class PlayerRenderer {
             case LOOKING_UP:
                 return lookingUpSprite;
             case BALANCE:
-                return balanceSprites[balanceIndex];
+                return balanceSprites[balanceAnim.index];
             case RUNNING:
                 return (absVel > player.getFastRunThreshold())
                        ? fastSprites[spriteNum % fastSprites.length]
-                       : runSprites [spriteNum % runSprites.length];
+                       : runSprites[spriteNum % runSprites.length];
             case IDLE:
             default:
                 return selectIdleOrBoredSprite(player.getIdleTimer());
@@ -375,17 +325,17 @@ public class PlayerRenderer {
 
     private BufferedImage selectIdleOrBoredSprite(int idleTimer) {
         if (idleTimer <= BORED_THRESHOLD) return idleSprite;
-        
+
         int framesSinceBored = idleTimer - BORED_THRESHOLD;
         if (framesSinceBored < BORED_FRAME_DURATION * 2) {
             return boredSprites[framesSinceBored / BORED_FRAME_DURATION];
         }
-        
+
         int loopFrames = framesSinceBored - (BORED_FRAME_DURATION * 2);
         return boredSprites[2 + ((loopFrames / BORED_FRAME_DURATION) % 2)];
     }
 
-    // debug overlay
+    // debug
 
     private void drawDebugOverlay(Graphics2D g2, PlayRenderSnapshot snap, Player player) {
         int dbgX = (int) player.getX() - player.getCurrentRadiusX() - snap.cameraX;
@@ -393,20 +343,15 @@ public class PlayerRenderer {
         int hitboxW = player.getCurrentRadiusX() * 2;
         int hitboxH = player.getCurrentRadiusY() * 2;
 
-        // Physical hitbox - thick border growing inward, so the outer edge still matches the true hitbox
+        // physical rectangle, border drawn inward
         g2.setColor(Color.RED);
         DebugDraw.thickRect(g2, dbgX, dbgY, hitboxW, hitboxH, DebugDraw.HITBOX_BORDER_THICKNESS);
 
-        // Ground sensor line
+        // base line
         g2.setColor(Color.BLUE);
-        g2.fillRect(
-            dbgX,
-            dbgY + hitboxH - SENSOR_LINE_THICKNESS,
-            hitboxW,
-            SENSOR_LINE_THICKNESS);
+        g2.fillRect(dbgX, dbgY + hitboxH - SENSOR_LINE_THICKNESS, hitboxW, SENSOR_LINE_THICKNESS);
 
-        // Text info: angle, ground speed and mode (quadrant), one per line for legibility at this
-        // size - plain, no outline: the outline swallows the strokes and hurts readability, not helps
+        // angle, ground speed and quadrant
         g2.setColor(Color.YELLOW);
         g2.setFont(Fonts.debugSized(DEBUG_TEXT_SIZE));
         g2.drawString(String.format("%.0f°", player.getGroundAngle()), dbgX, dbgY - 2 - DEBUG_TEXT_LINE_HEIGHT * 2);
@@ -416,11 +361,11 @@ public class PlayerRenderer {
         drawVelocityArrow(g2, player, snap.cameraX, snap.cameraY);
         drawDownVector(g2, player, snap.cameraX, snap.cameraY);
 
-        // FLOOR mode only: on a wall/ceiling the axis changes and these would be misplaced.
-        if (player.getGravityMode() == jsonic.model.entity.Player.PhysicsMode.FLOOR) {
-            int leftSensorY  = player.getDebugLeftSensorY();
+        // sensor points, only on the floor
+        if (player.getGravityMode() == PhysicsMode.FLOOR) {
+            int leftSensorY = player.getDebugLeftSensorY();
             int rightSensorY = player.getDebugRightSensorY();
-            int leftMarkerX  = dbgX + 4;
+            int leftMarkerX = dbgX + 4;
             int rightMarkerX = dbgX + hitboxW - 4;
 
             g2.setColor(Color.MAGENTA);
@@ -435,7 +380,7 @@ public class PlayerRenderer {
         }
     }
 
-    /** White vector indicating the character's "down" direction in the current mode. */
+    /** White line pointing "down" in the current quadrant. */
     private void drawDownVector(Graphics2D g2, Player player, int cameraX, int cameraY) {
         int cx = (int) player.getX() - cameraX;
         int cy = (int) player.getY() - cameraY;
@@ -452,19 +397,18 @@ public class PlayerRenderer {
         g2.fillOval(cx + dx * len - 3, cy + dy * len - 3, 6, 6);
     }
 
+    /** Green arrow along the surface, longer with the speed. */
     private void drawVelocityArrow(Graphics2D g2, Player player, int cameraX, int cameraY) {
         if (Math.abs(player.getGSpeed()) < 0.5f) return;
 
-        float rad  = (float) Math.toRadians(player.getGroundAngle());
-        int   dbgX = (int) player.getX() - player.getCurrentRadiusX() - cameraX;
-        int   dbgY = (int) player.getY() - player.getCurrentRadiusY() - cameraY;
-        
-        int   cx   = dbgX + player.getHitboxRadiusX();
-        int   cy   = dbgY + player.getHitboxRadiusY();
-        int   len  = (int) Math.min(Math.abs(player.getGSpeed()) * 3, 40);
-        
-        int   endX = (int)(cx + Math.cos(rad) * len * Math.signum(player.getGSpeed()));
-        int   endY = (int)(cy - Math.sin(rad) * len * Math.signum(player.getGSpeed()));
+        float rad = (float) Math.toRadians(player.getGroundAngle());
+        int cx = (int) player.getX() - cameraX;
+        int cy = (int) player.getY() - cameraY;
+        int len = (int) Math.min(Math.abs(player.getGSpeed()) * 3, 40);
+        float sign = Math.signum(player.getGSpeed());
+
+        int endX = (int) (cx + Math.cos(rad) * len * sign);
+        int endY = (int) (cy - Math.sin(rad) * len * sign);
 
         g2.setColor(Color.GREEN);
         g2.drawLine(cx, cy, endX, endY);

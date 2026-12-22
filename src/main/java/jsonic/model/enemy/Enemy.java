@@ -6,10 +6,9 @@ import jsonic.model.physics.IPhysicsWorld;
 import jsonic.utils.GameConstants;
 
 /**
- * Base class for all badniks - shares Item's shape (worldX/Y, solidArea) but is its own hierarchy,
- * since an enemy is fought (stomp from above, hurt from any other angle) instead of collected; see
- * Level.checkEnemyCollisions(). Holds no sprite/image data - that lives entirely in view.enemyview
- * (one EnemyView per concrete subclass, looked up by EnemyViewBinder).
+ * Base class of the enemies (badniks). Separate from Item because touching an enemy
+ * either defeats it or hurts the player, see Level.checkEnemyCollisions().
+ * The sprites are in view.enemyview.
  */
 public abstract class Enemy {
 
@@ -21,6 +20,6 @@ public abstract class Enemy {
     public boolean defeated = false;
     public boolean facingRight = true;
 
-    /** Called once per frame while not defeated. */
+    /** Called every frame. */
     public abstract void update(IPhysicsWorld world);
 }

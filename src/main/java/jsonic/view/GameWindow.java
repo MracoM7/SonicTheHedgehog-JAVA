@@ -6,7 +6,7 @@ import java.awt.Rectangle;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
-/** Builds the main JFrame, adds GameView to it, and toggles exclusive full-screen mode. */
+/** The game window, with the fullscreen switch. */
 public class GameWindow {
 
     private final JFrame frame;
@@ -14,7 +14,7 @@ public class GameWindow {
     private final GraphicsDevice device;
 
     private boolean fullscreen = false;
-    private Rectangle windowedBounds; // restored when leaving fullscreen
+    private Rectangle windowedBounds;
 
     public GameWindow(GameView gameView) {
         this.gameView = gameView;

@@ -9,9 +9,8 @@ import jsonic.utils.GameConstants;
 import jsonic.view.DebugDraw;
 
 /**
- * Base class for all per-type enemy views: owns the sprite(s) for one concrete Enemy subclass.
- * Subclasses pick their frame via getCurrentFrame(), and override the two effect-slot methods
- * only if that badnik has an overlay sprite (Motobug's smoke, BuzzBomber's wing/exhaust).
+ * Base class of the enemy views: the sprites of one Enemy type. The two effect methods
+ * are for the extra sprites (Motobug's smoke, BuzzBomber's wings and exhaust).
  */
 public abstract class EnemyView {
 
@@ -65,7 +64,7 @@ public abstract class EnemyView {
         if (facingRight) {
             g2.drawImage(effect, screenLeft + effX, screenTop + effY, effW, effH, null);
         } else {
-            // Mirrors both the offset and the effect's own content, for effects that aren't left-right symmetric.
+            // mirror both the position and the image
             int mirroredX = drawW - effX - effW;
             g2.drawImage(effect, screenLeft + mirroredX + effW, screenTop + effY, -effW, effH, null);
         }

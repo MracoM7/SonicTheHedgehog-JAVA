@@ -4,7 +4,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import javax.imageio.ImageIO;
 
-/** Reads one sprite from the classpath, logging and returning null instead of throwing if it's missing or unreadable. */
+/** Loads an image from the resources; returns null if it can't be read. */
 public final class SpriteLoader {
 
     private SpriteLoader() {}

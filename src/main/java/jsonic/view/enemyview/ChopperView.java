@@ -8,7 +8,7 @@ import jsonic.view.SpriteLoader;
 
 public class ChopperView extends EnemyView {
 
-    private static final int FRAME_SIZE = 32; // chopper.png is a 2x32x32 strip
+    private static final int FRAME_SIZE = 32;
     private static final int FRAME_COUNT = 2;
 
     private BufferedImage[] frames;

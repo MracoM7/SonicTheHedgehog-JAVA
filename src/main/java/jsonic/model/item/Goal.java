@@ -7,25 +7,17 @@ import jsonic.model.entity.ICollector;
 import jsonic.utils.GameConstants;
 
 /**
- * End-of-level goal post. Touching it calls reachGoal() on the collector;
- * Level owns the transition to LevelCompleteState.
- *
- * isCollected only stops onCollision() firing again — unlike Ring it does
- * NOT set pendingDelete, the post stays visible as the finish line.
- *
- * Spin animation: a horizontal squish (the sprite sheet has no true
- * rotation frames, same shortcut as the original), showing Robotnik's
- * side for 8 spins then Sonic's side for 8 more, resting on Sonic.
- * Sprites live in view.itemview.GoalView, selected via isShowingRobotnik() below.
+ * End-of-act sign. When touched it spins (a horizontal squish), showing Robotnik
+ * for 8 turns and then Sonic for 8 more.
  */
 public class Goal extends Item {
 
-    private static final int HALF_CYCLE_FRAMES = 5; // full width -> thinnest, or back
+    private static final int HALF_CYCLE_FRAMES = 5;
     private static final int CYCLE_FRAMES = HALF_CYCLE_FRAMES * 2;
     private static final int ROBOTNIK_CYCLES = 8;
     private static final int SONIC_CYCLES = 8;
     private static final int TOTAL_CYCLES = ROBOTNIK_CYCLES + SONIC_CYCLES;
-    private static final float MIN_SCALE_X = 0.12f; // never fully 0 wide (edge-on sliver)
+    private static final float MIN_SCALE_X = 0.12f;
 
     public boolean spinning = false;
     public int spinTimer = 0;
@@ -34,13 +26,10 @@ public class Goal extends Item {
 
     public Goal(ISoundEmitter soundEmitter) {
         this.soundEmitter = soundEmitter;
-        name = "Goal";
 
-        renderHeightTiles = 3; // a single-tile flagpole is easy to miss next to real level geometry
+        renderHeightTiles = 3;
 
-        // matches the sprite's actual drawn footprint: goal.png is a square 48x48 sprite, scaled
-        // uniformly by renderHeightTiles to 3x3 tiles, bottom-anchored and centred on the marker
-        // tile (see ItemView.drawStandard())
+        // 3x3 tiles, the drawn sprite
         int ts = GameConstants.TILE_SIZE;
         solidArea = new Rectangle(-ts, -ts * 2, ts * 3, ts * 3);
     }
@@ -60,19 +49,18 @@ public class Goal extends Item {
 
         int posInCycle = spinTimer % CYCLE_FRAMES;
 
-        // each cycle runs thin -> full -> thin, so the face swap always
-        // lands on the near edge-on moment instead of popping mid-spin
+        // thin -> full -> thin, so the face changes when the sign is thinnest
         scaleX = (posInCycle < HALF_CYCLE_FRAMES)
             ? MIN_SCALE_X + (1f - MIN_SCALE_X) * posInCycle / HALF_CYCLE_FRAMES
             : 1f - (1f - MIN_SCALE_X) * (posInCycle - HALF_CYCLE_FRAMES) / HALF_CYCLE_FRAMES;
     }
 
-    /** True once touched and the spin animation has finished; gates the level-complete transition. */
+    /** True when the spin is over. */
     public boolean isAnimationDone() {
         return isCollected && !spinning;
     }
 
-    /** Which sprite face GoalView should show right now. */
+    /** Which face to draw. */
     public boolean isShowingRobotnik() {
         if (!isCollected) return true;
         if (!spinning) return false;

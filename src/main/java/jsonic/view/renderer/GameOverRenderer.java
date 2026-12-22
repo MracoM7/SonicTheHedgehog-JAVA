@@ -7,10 +7,7 @@ import jsonic.utils.GameConstants;
 import jsonic.view.SpriteLoader;
 import jsonic.view.snapshot.PlayRenderSnapshot;
 
-/**
- * Draws the Game Over overlay: frozen gameplay underneath, "GAME OVER" or "TIME OVER"
- * sprite on top depending on whether the final death was the 10-minute timeout.
- */
+/** GAME OVER or TIME OVER over the frozen level. */
 public class GameOverRenderer {
 
     private final LevelRenderer levelRenderer;
@@ -19,7 +16,7 @@ public class GameOverRenderer {
     private BufferedImage gameOverText;
     private BufferedImage timeOverText;
 
-    // Shares GameView's own renderer instances instead of reloading the same sprites again.
+    // the same instances as GameView, so the images are not loaded twice
     public GameOverRenderer(LevelRenderer levelRenderer, HUDRenderer hudRenderer) {
         this.levelRenderer = levelRenderer;
         this.hudRenderer = hudRenderer;
@@ -28,7 +25,7 @@ public class GameOverRenderer {
     }
 
     public void draw(Graphics2D g2, PlayRenderSnapshot gameSnapshot) {
-        levelRenderer.draw(g2, gameSnapshot, false); // frozen: don't let the player's sprite keep animating in place
+        levelRenderer.draw(g2, gameSnapshot, false); // frozen, no animation
         hudRenderer.draw(g2, gameSnapshot);
 
         int screenW = GameConstants.SCREEN_WIDTH;

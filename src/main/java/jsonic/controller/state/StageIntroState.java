@@ -6,11 +6,11 @@ import jsonic.model.input.InputSnapshot;
 import jsonic.view.IRenderSnapshot;
 import jsonic.view.snapshot.StageIntroRenderSnapshot;
 
-/** Stage-intro splash card: black backdrop, then the frozen level, then hands off to PlayState. */
+/** Act title card: first on black, then over the level, then the game starts. */
 public class StageIntroState extends State {
 
-    private static final int BLACK_PHASE_FRAMES = 60;  // beat 1 duration: card over solid black (1s @ 60fps)
-    private static final int DISPLAY_FRAMES = 120; // total duration (2s @ 60fps); beat 2 (card over world) fills the rest
+    private static final int BLACK_PHASE_FRAMES = 60; // 1s on black
+    private static final int DISPLAY_FRAMES = 120; // 2s in total
 
     private int introFrames = 0;
 

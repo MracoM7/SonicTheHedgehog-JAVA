@@ -1,6 +1,6 @@
 package jsonic.model.audio;
 
-/** Lets Level trigger music/sfx without depending on jsonic.view directly; implemented in the View, injected by the Controller. */
+/** Audio for Level, implemented in the View (AudioPlayerAdapter). */
 public interface IAudioPlayer {
 
     public void playSfx(String id);

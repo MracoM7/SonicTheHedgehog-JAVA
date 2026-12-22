@@ -8,26 +8,22 @@ import jsonic.utils.GameConstants;
 import jsonic.view.SpriteLoader;
 import jsonic.view.snapshot.StageIntroRenderSnapshot;
 
-/**
- * Draws the stage-intro splash card over two beats: solid black first, then the frozen level
- * (StageIntroState decides when). The card itself is drawn identically both times, straight
- * from its own real alpha channel — only the backdrop changes, no pixel processing.
- */
+/** Act title card, first over black and then over the frozen level. */
 public class StageIntroRenderer {
 
     private final LevelRenderer levelRenderer;
     private final HUDRenderer hudRenderer;
 
     private BufferedImage splash;
-    private String loadedPath; // which splashCardPath is currently loaded, or null for none
+    private String loadedPath;
 
-    // Shares GameView's own renderer instances instead of reloading the same sprites again.
+    // the same instances as GameView, so the images are not loaded twice
     public StageIntroRenderer(LevelRenderer levelRenderer, HUDRenderer hudRenderer) {
         this.levelRenderer = levelRenderer;
         this.hudRenderer = hudRenderer;
     }
 
-    // (Re)loads the splash card for a level - a no-op if it's already loaded.
+    // loads the card of the level, if not loaded yet
     private void loadForLevel(String splashCardPath) {
         if (java.util.Objects.equals(splashCardPath, loadedPath)) return;
         loadedPath = splashCardPath;

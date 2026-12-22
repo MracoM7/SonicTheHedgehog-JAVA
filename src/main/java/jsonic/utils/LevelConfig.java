@@ -7,36 +7,23 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
-/** Everything one level needs: its map, art, music and spawn point. See LevelRegistry for the actual instances. */
+/** Everything a level needs: map, images, music and start point. The levels are in LevelRegistry. */
 public final class LevelConfig {
 
-    // shown in the menu's level picker (TitleRenderer) - the only thing that identifies
-    // a level to the player, so the menu never has to know level names itself
-    public final String displayName;
-
+    public final String displayName; // name in the menu
     public final String mapCsvPath;
-    // the level's background art: only its path lives here, the image itself is loaded and
-    // drawn by the View (TileRenderer), so nothing the Model touches holds graphics objects
-    public final String backgroundImagePath;
-    // world size in pixels: the background art's own size scaled up, read from the image file
-    // header without decoding it, or the fixed map size for a level with no art (LEVEL_TEST)
+    public final String backgroundImagePath; // only the path, the View loads the image
+
+    // size of the level image, or of the map if there is no image
     public final int worldWidth;
     public final int worldHeight;
 
-    // classpath folder ParallaxRenderer loads sky/mountains/hills/water from for this
-    // level, and the splash card StageIntroRenderer shows on entry - null means "none"
-    // (e.g. LEVEL_TEST, a physics test course with no scenery of its own)
-    public final String backgroundsFolder;
-    public final String splashCardPath;
-
-    // this level's own background music, played on entry (see Level.loadLevel()) - null
-    // means silence, same "none" convention as backgroundsFolder/splashCardPath above
+    // null = none
+    public final String backgroundsFolder; // parallax bands
+    public final String splashCardPath; // act title card
     public final String musicPath;
 
-    // this level's own results-screen card (LevelCompleteRenderer) - unlike the fields
-    // above, null here doesn't mean "no card": every level is meant to have one, so a
-    // missing/unset one falls back to a shared passed_generic.png instead of skipping it
-    public final String passedCardPath;
+    public final String passedCardPath; // null = generic card
 
     public final int startCol;
     public final int startRow;
@@ -57,7 +44,7 @@ public final class LevelConfig {
         this.startRow = startRow;
     }
 
-    /** {width, height} of the image at path, in its own pixels, or null if there is none or it can't be read. */
+    /** {width, height} of the image, read from the header without decoding it; null if missing. */
     private static int[] readImageSize(String path) {
         if (path == null || path.isEmpty()) return null;
         try (InputStream is = LevelConfig.class.getResourceAsStream(path)) {

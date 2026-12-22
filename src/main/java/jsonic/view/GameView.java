@@ -17,6 +17,7 @@ import jsonic.view.renderer.StageIntroRenderer;
 import jsonic.view.renderer.TitleRenderer;
 import jsonic.view.snapshot.*;
 
+/** Singleton panel where the game is drawn. It picks the renderer from the type of snapshot. */
 public class GameView extends JPanel implements IView {
 
     private static GameView instance = null;
@@ -29,7 +30,7 @@ public class GameView extends JPanel implements IView {
     private final LevelCompleteRenderer levelCompleteRenderer = new LevelCompleteRenderer(levelRenderer, hudRenderer);
     private final StageIntroRenderer stageIntroRenderer = new StageIntroRenderer(levelRenderer, hudRenderer);
 
-    // written by the game loop thread (render()), read by the AWT thread (paintComponent())
+    // written by the game loop thread, read by the Swing thread
     private volatile IRenderSnapshot currentSnapshot = null;
 
     private GameView() {
@@ -43,7 +44,7 @@ public class GameView extends JPanel implements IView {
     @Override
     public void render(IRenderSnapshot snapshot) {
         this.currentSnapshot = snapshot;
-        repaint(); // thread-safe: schedules paintComponent() on the AWT thread
+        repaint(); // paintComponent() runs later on the Swing thread
     }
 
     @Override
@@ -53,15 +54,12 @@ public class GameView extends JPanel implements IView {
         IRenderSnapshot snapshot = currentSnapshot;
         if (snapshot == null) return;
 
-        // a copy, so the translate/scale/clip below and dispose() at the end never touch the
-        // Graphics that Swing passed in and still owns
+        // a copy, so the changes below don't touch Swing's Graphics
         Graphics2D g2 = (Graphics2D) g.create();
         applyRenderingHints(g2);
 
-        // Fixed logical resolution scaled to fit the panel's actual size,
-        // aspect ratio preserved — 1:1 in windowed mode, letterboxed in
-        // fullscreen (the black background from super.paintComponent()
-        // shows through wherever this doesn't draw).
+        // scale the fixed resolution to the panel, keeping the proportions
+        // (black bands at the sides in fullscreen)
         double scale = Math.min(
             getWidth() / (double) GameConstants.SCREEN_WIDTH,
             getHeight() / (double) GameConstants.SCREEN_HEIGHT);
@@ -69,64 +67,32 @@ public class GameView extends JPanel implements IView {
         int scaledH = (int) (GameConstants.SCREEN_HEIGHT * scale);
         g2.translate((getWidth() - scaledW) / 2, (getHeight() - scaledH) / 2);
         g2.scale(scale, scale);
-        // Renderers draw beyond the logical screen box on purpose (the
-        // scrolling background especially); clip explicitly so that
-        // overdraw doesn't bleed into the letterbox bars in fullscreen.
+        // the background is drawn beyond the screen, so cut it at the edges
         g2.clipRect(0, 0, GameConstants.SCREEN_WIDTH, GameConstants.SCREEN_HEIGHT);
 
         dispatch(g2, snapshot);
 
         g2.dispose();
-        // sync() reduces tearing on Linux with non-compositing drivers
+        // reduces tearing on Linux
         java.awt.Toolkit.getDefaultToolkit().sync();
     }
 
-    // selects the rendering path based on the snapshot type
+    // one renderer for each type of snapshot
     private void dispatch(Graphics2D g2, IRenderSnapshot snapshot) {
-        if (snapshot instanceof PlayRenderSnapshot) {
-            drawPlay(g2, (PlayRenderSnapshot) snapshot);
-
-        } else if (snapshot instanceof PauseRenderSnapshot) {
-            drawPause(g2, (PauseRenderSnapshot) snapshot);
-
-        } else if (snapshot instanceof GameOverRenderSnapshot) {
-            drawGameOver(g2, (GameOverRenderSnapshot) snapshot);
-
-        } else if (snapshot instanceof LevelCompleteRenderSnapshot) {
-            drawLevelComplete(g2, (LevelCompleteRenderSnapshot) snapshot);
-
-        } else if (snapshot instanceof MenuRenderSnapshot) {
-            drawMenu(g2, (MenuRenderSnapshot) snapshot);
-
-        } else if (snapshot instanceof StageIntroRenderSnapshot) {
-            drawStageIntro(g2, (StageIntroRenderSnapshot) snapshot);
+        if (snapshot instanceof PlayRenderSnapshot snap) {
+            levelRenderer.draw(g2, snap);
+            hudRenderer.draw(g2, snap);
+        } else if (snapshot instanceof PauseRenderSnapshot snap) {
+            pauseRenderer.draw(g2, snap.gameSnapshot, snap.pauseFrames, snap.selectedOption);
+        } else if (snapshot instanceof GameOverRenderSnapshot snap) {
+            gameOverRenderer.draw(g2, snap.gameSnapshot);
+        } else if (snapshot instanceof LevelCompleteRenderSnapshot snap) {
+            levelCompleteRenderer.draw(g2, snap);
+        } else if (snapshot instanceof MenuRenderSnapshot snap) {
+            titleRenderer.draw(g2, snap);
+        } else if (snapshot instanceof StageIntroRenderSnapshot snap) {
+            stageIntroRenderer.draw(g2, snap);
         }
-    }
-
-    // rendering paths per state
-    private void drawPlay(Graphics2D g2, PlayRenderSnapshot snap) {
-        levelRenderer.draw(g2, snap);
-        hudRenderer.draw(g2, snap);
-    }
-
-    private void drawPause(Graphics2D g2, PauseRenderSnapshot snap) {
-        pauseRenderer.draw(g2, snap.gameSnapshot, snap.pauseFrames, snap.selectedOption);
-    }
-
-    private void drawGameOver(Graphics2D g2, GameOverRenderSnapshot snap) {
-        gameOverRenderer.draw(g2, snap.gameSnapshot);
-    }
-
-    private void drawLevelComplete(Graphics2D g2, LevelCompleteRenderSnapshot snap) {
-        levelCompleteRenderer.draw(g2, snap);
-    }
-
-    private void drawMenu(Graphics2D g2, MenuRenderSnapshot snap) {
-        titleRenderer.draw(g2, snap);
-    }
-
-    private void drawStageIntro(Graphics2D g2, StageIntroRenderSnapshot snap) {
-        stageIntroRenderer.draw(g2, snap);
     }
 
     private void applyRenderingHints(Graphics2D g2) {

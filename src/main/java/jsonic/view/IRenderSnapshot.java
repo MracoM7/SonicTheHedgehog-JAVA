@@ -1,8 +1,5 @@
 package jsonic.view;
 
-/**
- * Marker interface: each State builds its own concrete implementation, the View
- * uses instanceof to pick the renderer; each implementation carries its own public final fields.
- */
+/** Data for one frame. Each State builds its own type, and GameView picks the renderer by type. */
 public interface IRenderSnapshot {
 }

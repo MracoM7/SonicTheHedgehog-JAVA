@@ -10,12 +10,7 @@ import jsonic.view.Fonts;
 import jsonic.view.SpriteLoader;
 import jsonic.view.snapshot.LevelCompleteRenderSnapshot;
 
-/**
- * Draws the results (Act Clear) screen: the frozen level first, then solid black (the reverse
- * of StageIntroRenderer's beats, see LevelCompleteState), with the level's own passed-card art
- * on top (LevelConfig.passedCardPath, falls back to passed_generic.png) and a SCORE / TIME
- * BONUS / RING BONUS tally using the same sprites as the in-game HUD.
- */
+/** Results screen: the act card and the SCORE, TIME BONUS and RING BONUS lines. */
 public class LevelCompleteRenderer {
 
     private static final String GENERIC_PASSED_PATH = "/res/levels/passed_generic.png";
@@ -24,10 +19,10 @@ public class LevelCompleteRenderer {
     private static final int GLYPH_HEIGHT = 11;
     private static final int SCALE = 3;
     private static final int LINE_HEIGHT = 50;
-    private static final int WORD_GAP = 25; // space between two labels drawn side by side (e.g. "TIME" "BONUS")
-    private static final int VALUE_GAP = 128; // space between the widest label and its number column
+    private static final int WORD_GAP = 25; // between "TIME" and "BONUS"
+    private static final int VALUE_GAP = 128; // between the labels and the numbers
 
-    // Block's top-left corner relative to screen centre; move the whole tally by changing only these two.
+    // top-left corner of the block, from the screen centre
     private static final int BLOCK_X_OFFSET = -240;
     private static final int BLOCK_Y_OFFSET = -24;
 
@@ -41,9 +36,9 @@ public class LevelCompleteRenderer {
     private BufferedImage ringLabel;
 
     private BufferedImage passedCard;
-    private String loadedPath; // which passedCardPath is currently loaded, or null for none
+    private String loadedPath;
 
-    // Shares GameView's own renderer instances instead of reloading the same sprites again.
+    // the same instances as GameView, so the images are not loaded twice
     public LevelCompleteRenderer(LevelRenderer levelRenderer, HUDRenderer hudRenderer) {
         this.levelRenderer = levelRenderer;
         this.hudRenderer = hudRenderer;
@@ -59,7 +54,7 @@ public class LevelCompleteRenderer {
         ringLabel = SpriteLoader.load(getClass(), "/res/sprites/screens/results_ring.png");
     }
 
-    // (Re)loads the passed card for a level, falling back to the generic one - a no-op if already loaded.
+    // loads the act card, or the generic one
     private void loadForLevel(String passedCardPath) {
         if (Objects.equals(passedCardPath, loadedPath)) return;
         loadedPath = passedCardPath;
@@ -75,7 +70,7 @@ public class LevelCompleteRenderer {
         int screenH = GameConstants.SCREEN_HEIGHT;
 
         if (snap.showWorld) {
-            levelRenderer.draw(g2, snap.gameSnapshot, false); // frozen: don't let the player's sprite keep animating in place
+            levelRenderer.draw(g2, snap.gameSnapshot, false); // frozen, no animation
             hudRenderer.draw(g2, snap.gameSnapshot);
         } else {
             g2.setColor(Color.BLACK);

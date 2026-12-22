@@ -32,36 +32,31 @@ import jsonic.utils.GameConstants;
 import jsonic.utils.LevelConfig;
 
 /**
- * Complete model of a game level: holds all entities and the logical map,
- * updates physics/collisions every frame, and implements IPhysicsWorld as
- * the single access point for Player. Receives LevelConfig instead of
- * hardcoded paths — adding a level means creating a new LevelConfig in
- * LevelRegistry, not modifying this class.
+ * A game level: map, player, items and enemies. Updates the game every frame
+ * and gives the Player access to the world through IPhysicsWorld.
  */
 public class Level implements IPhysicsWorld, ISoundEmitter {
 
     private final TileMap tileMap;
     private final Player player;
-    private final LevelConfig config; // kept for reset() and background image
+    private final LevelConfig config;
     private final IAudioPlayer audio;
     private final List<Item> items = new ArrayList<>();
     private final List<Enemy> enemies = new ArrayList<>();
 
-    // special geometry: analytic loops.
-    // Standalone partial arcs (LOOP_ARC_A/B markers, e.g. a valley) are always active, no state.
+    // partial arcs (ARC_A/ARC_B markers), always solid
     private final List<LoopRegion> arcs = new ArrayList<>();
 
-    // A full 360° loop is two ~180° arcs (right: FLOOR->CEILING, left: CEILING->FLOOR), only one
-    // solid at a time (SPG's Layer Switcher). Active flips only on a genuine 180° crossing while
-    // grounded (see updateLoopSwitches()) - wrapping past 0°/360° on lap completion must NOT flip
-    // it back, or reversing right after landing would send the player up the wrong half.
-    private static final float SWITCH_MARGIN_DEG = 12f; // see loadLoopsFromMap() for why each half needs this
+    // A full loop is made of two halves and only one is solid at a time:
+    // right goes from the floor to the ceiling, left from the ceiling to the floor.
+    // The active half changes when the player crosses 180° on the ground, see updateLoopSwitches().
+    private static final float SWITCH_MARGIN_DEG = 12f; // overlap of the two halves near the top
     private static final class FullLoop {
-        final LoopRegion right; // FLOOR(0°) -> CEILING(180°)
-        final LoopRegion left;  // CEILING(180°) -> FLOOR(360°)
+        final LoopRegion right;
+        final LoopRegion left;
         boolean rightActive = true;
         float prevAngle;
-        boolean hasPrevAngle = false; // no crossing can be detected without a prior sample
+        boolean hasPrevAngle = false;
 
         FullLoop(LoopRegion right, LoopRegion left) {
             this.right = right;
@@ -75,19 +70,19 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
 
     private int ringCount = 0;
     private int score = 0;
-    private int timeFrames = 0; // counts up while playing; @60fps, see getTimeFrames()
+    private int timeFrames = 0;
 
-    // Scoring as in the original Sonic 1 (see tesina for the source).
-    private static final int RING_BONUS_PER_RING = 100; // end-of-act ring tally; a ring picked up mid-level gives no points by itself
+    // scoring as in Sonic 1 (see the tesina for the source)
+    private static final int RING_BONUS_PER_RING = 100; // only at the goal
 
-    // Airborne combo chain, not a flat value per enemy; resets on landing.
-    private static final int[] ENEMY_COMBO_POINTS = {100, 200, 500, 1000}; // 1st, 2nd, 3rd, 4th-15th
+    // enemies defeated without landing: 100, 200, 500, then 1000 up to the 15th, 10000 from the 16th
+    private static final int[] ENEMY_COMBO_POINTS = {100, 200, 500, 1000};
     private static final int ENEMY_COMBO_MEGA_COUNT = 16;
     private static final int ENEMY_COMBO_MEGA_POINTS = 10000;
     private int enemyComboCount = 0;
     private boolean wasOnGroundForCombo = true;
 
-    // Time bonus at goal touch, looked up in 15s steps from 0:00; 0 from 5:00.
+    // time bonus in 15 second steps, 0 from 5:00
     private static final int[] TIME_BONUS_TABLE = {
         50000, 50000, 10000, 5000,  // 0:00-0:59
          4000,  4000,  3000, 3000,  // 1:00-1:59
@@ -96,7 +91,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
           500,   500,   500,  500,  // 4:00-4:59
     };
 
-    // end-of-act score breakdown, captured at goal touch for the results screen
+    // bonuses shown on the results screen
     private int lastTimeBonus = 0;
     private int lastRingBonus = 0;
 
@@ -104,26 +99,19 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
     private int lives = STARTING_LIVES;
     private boolean gameOver = false;
 
-    // see GameConstants.TIME_LIMIT_FRAMES — shared with HUDRenderer's last-minute TIME blink
-
-    // while dying, everything else freezes and Sonic free-falls off screen (see update());
-    // DEATH_MAX_FRAMES is a backstop in case the fall margin is never reached
-    private static final int DEATH_MAX_FRAMES = 180; // 3s @ 60fps
+    // while dying the level is frozen and the player falls off screen;
+    // DEATH_MAX_FRAMES ends the fall anyway
+    private static final int DEATH_MAX_FRAMES = 180; // 3s
     private static final float DEATH_FALL_MARGIN = GameConstants.SCREEN_HEIGHT;
     private int deathTimer = 0;
     private float deathStartY = 0f;
-    private boolean pendingGameOver = false; // outcome killPlayer() decided, applied once the fall resolves
-    private boolean timeOver = false; // true only for a timeout death; tells GameOverRenderer to show TIME OVER
+    private boolean pendingGameOver = false; // applied when the death fall ends
+    private boolean timeOver = false;
 
-    // true for the single frame after restartAct() teleports the player, so the
-    // Controller can hard-snap the Camera instead of letting it glide in
+    // true for one frame after a respawn, so the camera jumps to the player
     private boolean justRespawned = false;
 
-    // set from loadLevel()'s spawn scan; isGoalReached() reads its spin animation
-    // directly so the level-complete transition waits for it to finish
     private Goal goal;
-
-    // constructor
 
     public Level(LevelConfig config, IAudioPlayer audio) {
         this.config = config;
@@ -135,12 +123,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
 
     // loading
 
-    /**
-     * Scans the map and instantiates dynamic objects from spawn tiles,
-     * then builds the loops. Also called by reset() after tileMap.reload()
-     * restores the spawn tiles — and (re)starts the level music each time,
-     * including after a Game Over continue.
-     */
+    /** Creates items, enemies, loops and bridges from the marker tiles of the map. */
     private void loadLevel() {
         audio.playMusic(config.musicPath);
 
@@ -149,7 +132,6 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         arcs.clear();
         fullLoops.clear();
 
-        // 1. Scan spawn tiles (rings, spikes, goal, enemies, future checkpoints)
         for (int row = 0; row < GameConstants.MAX_WORLD_ROW; row++) {
             for (int col = 0; col < GameConstants.MAX_WORLD_COL; col++) {
                 int tileID = tileMap.getTileAt(col, row);
@@ -175,7 +157,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
                 if (spawnedItem != null) {
                     spawnedItem.worldX = col * GameConstants.TILE_SIZE;
                     spawnedItem.worldY = row * GameConstants.TILE_SIZE;
-                    // flowers sit a couple pixels too high at the marker's exact tile-top position
+                    // flowers look a couple of pixels too high otherwise
                     if (spawnedItem instanceof FlowerYellow || spawnedItem instanceof FlowerPurple) {
                         spawnedItem.worldY += 2;
                     }
@@ -200,19 +182,11 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
             }
         }
 
-        // 2. Read loops directly from the map via tile markers
         loadLoopsFromMap();
-
-        // 3. Bridges: paired BRIDGE_LEFT_POST/BRIDGE_RIGHT_POST markers
         loadBridgesFromMap();
     }
 
-    /**
-     * Spawns an item whose footprint should also block the player like
-     * ordinary ground, not just trigger onCollision() on overlap — Rock
-     * and Spike. Marks every tile covered by the item's solidArea as
-     * FULL, so Player's sensor-based physics treats it as real geometry.
-     */
+    /** Adds Rock or Spike and marks the tiles under its solidArea as FULL, so the player stops against it. */
     private void spawnSolidObstacle(Item item, int col, int row) {
         item.worldX = col * GameConstants.TILE_SIZE;
         item.worldY = row * GameConstants.TILE_SIZE;
@@ -231,19 +205,10 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
     }
 
     /**
-     * Scans the map for the 4 loop marker tiles:
-     *   LOOP_CENTER → centre of the circle (cx, cy)
-     *   LOOP_BOTTOM → same column as CENTER, defines the radius
-     *   LOOP_ARC_A  → angular endpoint A (optional, associated with the nearest CENTER)
-     *   LOOP_ARC_B  → angular endpoint B (optional, associated with the nearest CENTER)
-     *
-     * For each CENTER found: an explicit ARC_A/ARC_B pair becomes one always-active partial arc
-     * (added to `arcs`), otherwise a full loop becomes a FullLoop pairing its two 180° halves
-     * (added to `fullLoops`) - see those fields' comments for why. All markers are then removed
-     * from the grid.
-     *
-     * Angle convention: atan2(dx_tile, dy_tile) relative to CENTER →
-     *   below = 0°, right = 90°, above = 180°, left = 270°.
+     * Builds loops and arcs from the marker tiles: LOOP_CENTER is the centre, LOOP_BOTTOM
+     * (same column) gives the radius, LOOP_ARC_A/B are the ends of a partial arc.
+     * A centre with an ARC_A/ARC_B pair becomes a partial arc, otherwise a full loop.
+     * Angles: below = 0°, right = 90°, above = 180°, left = 270°.
      */
     private void loadLoopsFromMap() {
         List<int[]> centers = new ArrayList<>();
@@ -251,7 +216,6 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         List<int[]> arcAs = new ArrayList<>();
         List<int[]> arcBs = new ArrayList<>();
 
-        // collect (col, row) positions of all markers
         for (int row = 0; row < GameConstants.MAX_WORLD_ROW; row++) {
             for (int col = 0; col < GameConstants.MAX_WORLD_COL; col++) {
                 int id = tileMap.getTileAt(col, row);
@@ -265,25 +229,20 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
             }
         }
 
-        // Remove markers from the grid - not solid, LoopRegion/FullLoop handles physics there.
-        // LOOP_BOTTOM is the exception: a THREE_FOUR fallback (not AIR or FULL), sitting lower
-        // than the circle's own surface so it never wins the "nearest surface" comparison and
-        // cause a flat-angle stutter entering the loop. It only matters as a safety net for the
-        // one edge case where the circle itself finds nothing, right at the 180° switch margin.
+        // The markers become air. LOOP_BOTTOM becomes a THREE_FOUR tile, lower than the circle,
+        // so it never wins over it: it only catches the player if the circle finds nothing.
         for (int[] c : centers) tileMap.setTileAt(c[0], c[1], TileID.AIR);
         for (int[] b : bottoms) tileMap.setTileAt(b[0], b[1], TileID.THREE_FOUR);
         for (int[] a : arcAs) tileMap.setTileAt(a[0], a[1], TileID.AIR);
         for (int[] b : arcBs) tileMap.setTileAt(b[0], b[1], TileID.AIR);
 
-        // build a LoopRegion for each CENTER
         for (int[] center : centers) {
             int cc = center[0], cr = center[1];
 
-            // world-pixel centre: top-left corner of the LOOP_CENTER tile
+            // centre in world pixels: top-left corner of the LOOP_CENTER tile
             float cx = cc * GameConstants.TILE_SIZE;
             float cy = cr * GameConstants.TILE_SIZE;
 
-            // look for LOOP_BOTTOM on the same column to determine the radius
             float radius = -1f;
             for (int[] bottom : bottoms) {
                 if (bottom[0] == cc) {
@@ -293,12 +252,11 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
             }
             if (radius <= 0f) {
                 System.err.println("Level: LOOP_CENTER col=" + cc + " row=" + cr
-                    + " has no LOOP_BOTTOM in the same column — skipped.");
+                    + " has no LOOP_BOTTOM in the same column, skipped.");
                 continue;
             }
 
-            // ARC_A/ARC_B are matched to whichever CENTER they're closest to, not to
-            // this centre by distance alone, or a lone arc pair could get stolen by every other loop
+            // an arc marker belongs to the centre closest to it
             int[] nearestA = findNearest(arcAs, cc, cr);
             int[] nearestB = findNearest(arcBs, cc, cr);
 
@@ -308,11 +266,8 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
                 float angleB = tileAngle(nearestB[0], nearestB[1], cc, cr);
                 arcs.add(new LoopRegion(cx, cy, radius, angleA, angleB));
             } else {
-                // Each half overlaps the OTHER only around the 180° switch point, never around
-                // 0°/360° (no overlap needed there, LOOP_BOTTOM bridges it physically). Without
-                // this margin, castSensor() (which only queries the active half) stops finding
-                // ground the instant the player crosses 180°, before updateLoopSwitches() - which
-                // only runs while grounded - gets a chance to see the far side and flip.
+                // The halves overlap by SWITCH_MARGIN_DEG near the top: without it the active half
+                // stops finding ground right at 180°, before updateLoopSwitches() can switch.
                 LoopRegion right = new LoopRegion(cx, cy, radius, 0f, 180f + SWITCH_MARGIN_DEG);
                 LoopRegion left = new LoopRegion(cx, cy, radius, 180f - SWITCH_MARGIN_DEG, 360f);
                 fullLoops.add(new FullLoop(right, left));
@@ -320,11 +275,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         }
     }
 
-    /**
-     * Scans each row for BRIDGE_LEFT_POST/BRIDGE_RIGHT_POST pairs and fills
-     * the span between them with a post, a BridgeLog per tile, and a
-     * closing post. Both markers are cleared to AIR afterwards.
-     */
+    /** Fills each BRIDGE_LEFT_POST / BRIDGE_RIGHT_POST pair on a row with a bridge. */
     private void loadBridgesFromMap() {
         for (int row = 0; row < GameConstants.MAX_WORLD_ROW; row++) {
             int leftCol = -1;
@@ -342,11 +293,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         }
     }
 
-    /**
-     * The posts sit at the marker row; the log chain and walkable surface
-     * sit one row below, filled with solid FULL ground — only the sag
-     * (BridgeLog) is purely visual.
-     */
+    // posts on the marker row; the walkable row below is FULL ground, the logs only bend graphically
     private void spawnBridge(int leftCol, int rightCol, int row) {
         int postY = row * GameConstants.TILE_SIZE;
         int logRow = row + 1;
@@ -370,26 +317,18 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         items.add(right);
     }
 
-    /**
-     * Returns the tile in the list closest to (refCol, refRow) by Euclidean
-     * tile distance, or null if the list is empty.
-     */
+    /** The tile in the list closest to (refCol, refRow), or null if the list is empty. */
     private static int[] findNearest(List<int[]> tiles, int refCol, int refRow) {
         int[] best = null;
         int bestDist = Integer.MAX_VALUE;
         for (int[] t : tiles) {
-            int dc = t[0] - refCol, dr = t[1] - refRow;
-            int dist = dc * dc + dr * dr;
+            int dist = distSqTiles(t, refCol, refRow);
             if (dist < bestDist) { bestDist = dist; best = t; }
         }
         return best;
     }
 
-    /**
-     * True if (refCol, refRow) is the closest centre to `marker` among ALL
-     * centres in `centers` — i.e. this marker isn't claimed by some other,
-     * nearer loop elsewhere on the map.
-     */
+    /** True if no other centre is closer to the marker than (refCol, refRow). */
     private static boolean isClosestCenter(int[] marker, List<int[]> centers, int refCol, int refRow) {
         int distToRef = distSqTiles(marker, refCol, refRow);
         for (int[] c : centers) {
@@ -404,11 +343,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         return dc * dc + dr * dr;
     }
 
-    /**
-     * Computes the angle of tile (col, row) relative to centre (refCol, refRow)
-     * using the loop convention: atan2(dx, dy) →
-     *   below = 0°, right = 90°, above = 180°, left = 270°.
-     */
+    /** Angle of tile (col, row) seen from the centre: below = 0°, right = 90°, above = 180°, left = 270°. */
     private static float tileAngle(int col, int row, int refCol, int refRow) {
         float dx = col - refCol;
         float dy = row - refRow;
@@ -421,14 +356,14 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
     public void update(InputSnapshot input) {
         if (deathTimer > 0) {
             deathTimer--;
-            player.update(input); // lets the death-bounce fall play out; Player ignores input/collision while dying
+            player.update(input); // only the death fall
             boolean fellOffScreen = player.getY() > deathStartY + DEATH_FALL_MARGIN;
             if (fellOffScreen || deathTimer == 0) {
                 deathTimer = 0;
                 if (pendingGameOver) { gameOver = true; pendingGameOver = false; }
                 else { restartAct(); }
             }
-            return; // frozen: no items/enemies update, no timer tick, while the death fall plays out
+            return;
         }
 
         timeFrames++;
@@ -446,8 +381,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
 
         player.update(input);
 
-        // bottomless-pit death is always fatal; return immediately since
-        // killPlayer() can teleport the player, invalidating the checks below
+        // falling into a pit
         if (player.getY() > GameConstants.WORLD_HEIGHT) {
             killPlayer();
             return;
@@ -459,41 +393,33 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         checkEnemyCollisions();
     }
 
-    private void checkItemCollisions() {
-        int hitX = (int) player.getX() - player.getHitboxRadiusX();
-        Rectangle playerHitbox = new Rectangle(
-            hitX, (int) player.getY() - player.getHitboxRadiusY(),
+    private Rectangle playerHitbox(int radiusY) {
+        return new Rectangle(
+            (int) player.getX() - player.getHitboxRadiusX(),
+            (int) player.getY() - radiusY,
             player.getHitboxRadiusX() * 2,
-            player.getHitboxRadiusY() * 2
-        );
-        // taller variant for landing-from-above hazards (Spike, Spring): the player's feet
-        // actually rest at the ground radius, taller than the generic item hitbox, so standing
-        // on one would never overlap it otherwise; +2 past that line since intersects() needs
-        // real shared area, not just a touching edge
-        int landingRadiusY = player.getCurrentRadiusY() + 2;
-        Rectangle landingHitbox = new Rectangle(
-            hitX, (int) player.getY() - landingRadiusY,
-            player.getHitboxRadiusX() * 2,
-            landingRadiusY * 2
-        );
+            radiusY * 2);
+    }
 
-        // snapshot, not `items` itself: onCollision() can scatter new ScatteredRing
-        // objects into `items` mid-loop and trigger ConcurrentModificationException
+    private static Rectangle worldArea(int worldX, int worldY, Rectangle solidArea) {
+        return new Rectangle(worldX + solidArea.x, worldY + solidArea.y, solidArea.width, solidArea.height);
+    }
+
+    private void checkItemCollisions() {
+        Rectangle hitbox = playerHitbox(player.getHitboxRadiusY());
+        // Spike and Spring use the ground radius instead, or a player standing on them would not
+        // touch them; +2 because intersects() ignores rectangles that only share an edge
+        Rectangle landingHitbox = playerHitbox(player.getCurrentRadiusY() + 2);
+
+        // copy of the list: onCollision() can add ScatteredRings to it
         for (Item item : new ArrayList<>(items)) {
             if (item.isCollected) continue;
-            Rectangle itemArea = new Rectangle(
-                item.worldX + item.solidArea.x,
-                item.worldY + item.solidArea.y,
-                item.solidArea.width,
-                item.solidArea.height
-            );
-            Rectangle probeHitbox = item.requireLandingFromAbove ? landingHitbox : playerHitbox;
-            if (!probeHitbox.intersects(itemArea)) continue;
+            Rectangle itemArea = worldArea(item.worldX, item.worldY, item.solidArea);
+            if (!(item.requireLandingFromAbove ? landingHitbox : hitbox).intersects(itemArea)) continue;
 
             if (item.requireLandingFromAbove) {
-                // falling onto it, or already resting on top; isOnGround() keeps it
-                // firing every frame the player stands still, not just on the way down
-                float itemCenterY = item.worldY + item.solidArea.y + item.solidArea.height / 2f;
+                // falling on it or standing on it
+                float itemCenterY = itemArea.y + itemArea.height / 2f;
                 boolean fromAbove = player.getY() < itemCenterY
                     && (player.isOnGround() || player.getVelocityY() > 0);
                 if (!fromAbove) continue;
@@ -504,74 +430,49 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         }
     }
 
-    /**
-     * Stomp from above defeats the enemy and bounces the player; any other contact hurts the
-     * player. While ROLLING or JUMPING, Sonic is curled and defeats an enemy from any side -
-     * JUMPING needs this too, since velocityY is still negative jumping up into a hovering enemy.
-     * Never defeats while in hit-stun, though: takeDamage() also sets JUMPING for its knockback
-     * arc, but that's an involuntary bounce, not an attack, so it must not chain into a second
-     * enemy touched mid-flight.
-     */
+    // a curled player (jumping or rolling) defeats the enemy, otherwise the player is hurt;
+    // during hitStun the player is in the JUMPING state but doesn't defeat enemies
     private void checkEnemyCollisions() {
-        int hitX = (int) player.getX() - player.getHitboxRadiusX();
-        int hitY = (int) player.getY() - player.getHitboxRadiusY();
-        Rectangle playerHitbox = new Rectangle(
-            hitX, hitY,
-            player.getHitboxRadiusX() * 2,
-            player.getHitboxRadiusY() * 2
-        );
+        Rectangle hitbox = playerHitbox(player.getHitboxRadiusY());
 
         for (Enemy enemy : enemies) {
             if (enemy.defeated) continue;
-            Rectangle enemyArea = new Rectangle(
-                enemy.worldX + enemy.solidArea.x,
-                enemy.worldY + enemy.solidArea.y,
-                enemy.solidArea.width,
-                enemy.solidArea.height
-            );
-            if (!playerHitbox.intersects(enemyArea)) continue;
+            if (!hitbox.intersects(worldArea(enemy.worldX, enemy.worldY, enemy.solidArea))) continue;
 
-            // only a curled player (jumping or rolling) defeats a badnik; in the air the player is always curled
             Player.PlayerState state = player.getCurrentState();
             boolean curled = state == Player.PlayerState.ROLLING || state == Player.PlayerState.JUMPING;
-            boolean defeats = !player.isHitStun() && curled;
 
-            if (defeats) {
+            if (curled && !player.isHitStun()) {
                 enemy.defeated = true;
                 score += enemyComboPoints();
                 enemyComboCount++;
-                player.bounceOffEnemy();
+                player.bounce();
                 audio.playSfx("enemy_destroy");
             } else {
-                player.takeDamage(1);
+                player.takeDamage();
             }
 
             if (justRespawned || gameOver) return;
         }
     }
 
-    /** Points for the next enemy defeat, given how many are already chained in the current combo. */
+    /** Points for the next enemy of the current chain. */
     private int enemyComboPoints() {
         if (enemyComboCount + 1 >= ENEMY_COMBO_MEGA_COUNT) return ENEMY_COMBO_MEGA_POINTS;
         int index = Math.min(enemyComboCount, ENEMY_COMBO_POINTS.length - 1);
         return ENEMY_COMBO_POINTS[index];
     }
 
-    /** Clears the enemy combo the instant the player lands, exactly like Sonic_ResetOnFloor. */
+    /** The chain restarts when the player lands. */
     private void updateEnemyCombo() {
         boolean onGround = player.isOnGround();
         if (onGround && !wasOnGroundForCombo) enemyComboCount = 0;
         wasOnGroundForCombo = onGround;
     }
 
-    // reset
+    // restart and death
 
-    /**
-     * Replays the current act from scratch, keeping lives/score/timeFrames — the silent
-     * death-respawn path. Timer is NOT reset: the original never clears v_time on a normal
-     * respawn, only on a genuinely fresh act (restartLevel() below). deathTimer/gameOver
-     * flags are cleared defensively since the pause-menu "Riavvia" can land here mid-death.
-     */
+    /** Restarts the act after a death. Score, lives and timer are kept. */
     public void restartAct() {
         ringCount = 0;
         justRespawned = true;
@@ -580,14 +481,11 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         gameOver = false;
         timeOver = false;
         tileMap.reload();
-        loadLevel(); // rebuilds items and loops
+        loadLevel();
         player.reset();
     }
 
-    /**
-     * The "Riavvia" pause-menu entry point: a deliberate do-over that also resets score,
-     * lives and the timer — the original always pairs "lives = 3" with "clear time" too.
-     */
+    /** "Riavvia" in the pause menu: also resets score, lives and timer. */
     public void restartLevel() {
         score = 0;
         lives = STARTING_LIVES;
@@ -596,15 +494,12 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
     }
 
     /**
-     * Player has died (0 rings on hit, fell off the map, or time over). Decides the outcome
-     * now but applies it once the death-fall finishes (see update()). A time over is always
-     * a game over even with lives left (Sonic_HandleDeath forces the card regardless of
-     * f_timeover), though lives still decrements either way, just not clamped to 0 unless
-     * it's genuinely the last one.
+     * Starts the death fall. Whether it ends in a respawn or a game over is decided here
+     * and applied in update() when the fall ends. A time over always ends the game.
      */
     @Override
     public void killPlayer() {
-        if (gameOver || deathTimer > 0) return; // already over, or already dying; ignore a same-window double-kill
+        if (gameOver || deathTimer > 0) return; // already dead
         lives--;
         boolean outOfLives = lives <= 0;
         if (outOfLives) lives = 0;
@@ -613,7 +508,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         player.startDeathPose();
         deathTimer = DEATH_MAX_FRAMES;
         audio.playSfx("death");
-        if (pendingGameOver) audio.stopMusic(); // no game-over jingle sourced yet; silence beats the level music looping under that screen
+        if (pendingGameOver) audio.stopMusic();
     }
 
     // debug
@@ -627,33 +522,38 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
     public List<Enemy> getEnemies() { return enemies; }
     public TileMap getTileMap() { return tileMap; }
     @Override
-    public int getRingCount() { return ringCount; } // also part of IPhysicsWorld
+    public int getRingCount() { return ringCount; }
     @Override
-    public int getPlayerX() { return (int) player.getX(); } // part of IPhysicsWorld
+    public int getPlayerX() { return (int) player.getX(); }
     public int getLives() { return lives; }
     public boolean isGameOver() { return gameOver; }
     public boolean isTimeOver() { return timeOver; }
     public boolean isGoalReached() { return goal != null && goal.isAnimationDone(); }
     public int getScore() { return score; }
     public int getTimeFrames() { return timeFrames; }
+    public int getLastTimeBonus() { return lastTimeBonus; }
+    public int getLastRingBonus() { return lastRingBonus; }
+    public LevelConfig getConfig() { return config; }
 
-    /** Reads and clears the one-shot post-respawn flag — see justRespawned above. */
+    /** Returns the post-respawn flag and clears it. */
     public boolean consumeJustRespawned() {
         boolean wasJustRespawned = justRespawned;
         justRespawned = false;
         return wasJustRespawned;
     }
-    /** All currently-solid loop geometry (standalone arcs + each full loop's active half) — for debug rendering and castSensor(). */
+
+    /** The loop geometry that is solid right now: the arcs and the active half of each full loop. */
     public List<LoopRegion> getLoops() {
         List<LoopRegion> all = new ArrayList<>(arcs);
         for (FullLoop fl : fullLoops) all.add(fl.active());
         return all;
     }
-    // iphysicsworld
+
+    // IPhysicsWorld
 
     @Override
     public int getWorldWidth() {
-        return config.worldWidth; // see LevelConfig: the art's width, or the fixed map width without art
+        return config.worldWidth;
     }
 
     @Override
@@ -662,23 +562,11 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
     }
 
     @Override
-    public int getSurfaceY(int worldX, int worldY) {
-        return tileMap.getSurfaceY(worldX, worldY);
-    }
-
-    @Override
-    public int getSurfaceX(int worldX, int worldY, boolean castRight) {
-        return tileMap.getSurfaceX(worldX, worldY, castRight);
-    }
-
-    @Override
     public SensorResult castSensor(int tipX, int tipY, SensorDirection dir,
                                    int lookBack, int lookFwd) {
         SensorResult best = tileMap.castSensor(tipX, tipY, dir, lookBack, lookFwd);
 
-        // analytic loop/arc surfaces: active only while inside the circle - the angular
-        // span filter (LoopRegion.isInArc()) does the rest, see the `arcs`/`fullLoops` field
-        // comments. A full loop only ever offers its currently-active half.
+        // loops count only while the player is inside their circle
         float px = player.getX(), py = player.getY();
         for (LoopRegion loop : arcs) {
             if (!loop.containsPoint(px, py)) continue;
@@ -693,10 +581,9 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         return best;
     }
 
-    // Updates which half of each full loop is solid, by edge-detecting an actual crossing of the
-    // 180° boundary between consecutive grounded frames - not by re-testing "angle < 180" every
-    // frame, which can't tell a genuine crossing at the top from wrapping past 0°/360° at the
-    // bottom (both land on a small positive angle). Airborne frames neither flip nor reset this.
+    // Switches the active half of each full loop when the angle crosses 180° between two
+    // grounded frames. Checking only "angle < 180" would also switch at the bottom,
+    // where the angle goes from 360° back to 0° at the end of a lap.
     private void updateLoopSwitches() {
         float px = player.getX(), py = player.getY();
         boolean grounded = player.isOnGround();
@@ -706,17 +593,13 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
                 fl.hasPrevAngle = false;
                 continue;
             }
-            if (!grounded) continue; // never initialise or flip while airborne
+            if (!grounded) continue;
 
             if (!fl.hasPrevAngle) {
-                // first grounded contact with this loop: match whichever half the entry ramp
-                // actually put the player on, instead of trusting a fixed default that's only
-                // correct for one of the two possible approach directions
+                // entering the loop: pick the half the entry ramp leads to
                 fl.rightActive = angle < 180f;
             } else {
-                // shortest signed step from prevAngle to angle, then re-attach it to prevAngle's
-                // own scale (unwrapped) so a genuine crossing of 180° can be told apart from a
-                // same-sized step that only looks similar after wrapping through 0°/360°
+                // shortest step from the previous angle, so 359° -> 1° is a step of 2°
                 float delta = ((angle - fl.prevAngle + 540f) % 360f) - 180f;
                 float unwrapped = fl.prevAngle + delta;
                 float lo = Math.min(fl.prevAngle, unwrapped), hi = Math.max(fl.prevAngle, unwrapped);
@@ -727,7 +610,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         }
     }
 
-    /** Returns whichever of the two results is hit first in direction dir. */
+    /** The result hit first along dir. */
     private static SensorResult nearer(SensorResult a, SensorResult b, SensorDirection dir) {
         if (!a.found) return b;
         if (!b.found) return a;
@@ -742,7 +625,6 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
 
     @Override
     public void addRing() {
-        // no direct score here - see the ring-bonus comment near RING_BONUS_PER_RING
         ringCount++;
         audio.playSfx("ring");
     }
@@ -754,15 +636,10 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         audio.playSfx("ring_loss");
     }
 
-    /**
-     * Bursts up to SCATTER_MAX_RINGS ScatteredRing objects outward from the
-     * player in an even fan, matching (a simplified version of) the classic
-     * ring-loss scatter. Capped rather than spawning exactly `count` so a
-     * player carrying, say, 40 rings doesn't launch 40 objects at once.
-     */
-    private static final int SCATTER_MAX_RINGS = 32; // at most 32 rings scattered, as in the SPG (Ring Loss)
+    private static final int SCATTER_MAX_RINGS = 32; // as in the SPG (Ring Loss)
     private static final float SCATTER_SPEED = 5f * GameConstants.SCALE;
 
+    /** Throws up to SCATTER_MAX_RINGS rings around the player, evenly spaced. */
     private void scatterRings(int count) {
         int n = Math.min(count, SCATTER_MAX_RINGS);
         if (n <= 0) return;
@@ -773,25 +650,18 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         for (int i = 0; i < n; i++) {
             double angle = i * (2 * Math.PI / n);
             float vx = (float) (Math.cos(angle) * SCATTER_SPEED);
-            float vy = (float) (-Math.sin(angle) * SCATTER_SPEED); // screen Y is inverted: "up" is negative
+            float vy = (float) (-Math.sin(angle) * SCATTER_SPEED); // screen y points down
             items.add(new ScatteredRing(this, px, py, vx, vy));
         }
     }
 
-    // killPlayer() is implemented above under reset — it's also part of the
-    // IPhysicsWorld contract, called by Player.takeDamage() when ringCount == 0.
-
+    // bonuses are added when the goal is touched; isGoalReached() waits for its animation
     @Override
     public void reachGoal() {
-        // scored at the moment of touch — isGoalReached() itself only flips
-        // once the spin animation finishes
         lastTimeBonus = timeBonus();
         lastRingBonus = ringCount * RING_BONUS_PER_RING;
         score += lastTimeBonus + lastRingBonus;
     }
-
-    public int getLastTimeBonus() { return lastTimeBonus; }
-    public int getLastRingBonus() { return lastRingBonus; }
 
     @Override
     public void spawnItem(Item item) {
@@ -808,14 +678,9 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
         audio.playJingle(name);
     }
 
-    /** Sonic 1's time bonus table: the faster the act, the bigger the bonus. */
     private int timeBonus() {
-        int index = (timeFrames / 60) / 15; // 15-second buckets
-        if (index >= TIME_BONUS_TABLE.length) return 0; // NoTimeBonus: 5:00+
+        int index = (timeFrames / 60) / 15;
+        if (index >= TIME_BONUS_TABLE.length) return 0;
         return TIME_BONUS_TABLE[index];
-    }
-
-    public LevelConfig getConfig() {
-        return config;
     }
 }

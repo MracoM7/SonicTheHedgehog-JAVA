@@ -6,22 +6,12 @@ import jsonic.model.audio.ISoundEmitter;
 import jsonic.model.entity.ICollector;
 import jsonic.utils.GameConstants;
 
-/**
- * Yellow spring: launches the player upward on contact. Rests in the
- * compressed pose; the extended pose is the launch reaction, not idle.
- *
- * Like Spike, never "used up": onCollision() doesn't set isCollected, so
- * repeated contact keeps launching. The extended-pose window after a
- * bounce also acts as the re-trigger guard.
- *
- * Sprites live in view.itemview.SpringView — extendedTimer > 0 selects the
- * extended pose there.
- */
+/** Yellow spring: launches the player upward. */
 public class Spring extends Item {
 
     private static final int EXTENDED_FRAMES = 8;
 
-    // hand-tuned by playtesting; Player.JUMP_STRENGTH = -19.5 for reference
+    // chosen by playtesting (a jump is -19.5)
     private static final float LAUNCH_VELOCITY = -32f;
 
     public int extendedTimer = 0;
@@ -30,14 +20,12 @@ public class Spring extends Item {
 
     public Spring(ISoundEmitter soundEmitter) {
         this.soundEmitter = soundEmitter;
-        name = "Spring";
 
-        renderWidthTiles = 2; // both poses this wide, height follows aspect ratio
-        renderBehindVisuals = true; // hideable behind trees painted in the level art
-        requireLandingFromAbove = true; // bumping it sideways shouldn't launch the player
+        renderWidthTiles = 2;
+        renderBehindVisuals = true; // can be hidden behind the trees of the level image
+        requireLandingFromAbove = true;
 
-        // matches the resting (compressed) pose footprint, 2x1 tiles centred on
-        // the marker; the taller extended pose is covered by EXTENDED_FRAMES instead
+        // 2x1 tiles, the compressed pose
         int ts = GameConstants.TILE_SIZE;
         solidArea = new Rectangle(-ts / 2, 0, ts * 2, ts);
     }
@@ -50,7 +38,7 @@ public class Spring extends Item {
 
     @Override
     public void onCollision(ICollector collector) {
-        if (extendedTimer > 0) return; // mid-bounce already, ignore repeated contact this window
+        if (extendedTimer > 0) return; // already launching
 
         collector.launch(LAUNCH_VELOCITY);
         extendedTimer = EXTENDED_FRAMES;

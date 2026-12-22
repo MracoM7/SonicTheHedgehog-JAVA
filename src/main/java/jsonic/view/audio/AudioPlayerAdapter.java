@@ -2,7 +2,7 @@ package jsonic.view.audio;
 
 import jsonic.model.audio.IAudioPlayer;
 
-/** Thin adapter over AudioManager's static methods, so the Model can depend on IAudioPlayer instead of jsonic.view directly. */
+/** IAudioPlayer for the Model, it calls AudioManager. */
 public class AudioPlayerAdapter implements IAudioPlayer {
 
     @Override

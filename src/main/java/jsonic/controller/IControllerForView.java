@@ -2,7 +2,7 @@ package jsonic.controller;
 
 import jsonic.model.input.InputSnapshot;
 
-/** Boundary interface for ControllerForView — what GameEngine and the View can drive per tick. */
+/** Interface of ControllerForView. */
 public interface IControllerForView {
 
     public void updateState(InputSnapshot input);

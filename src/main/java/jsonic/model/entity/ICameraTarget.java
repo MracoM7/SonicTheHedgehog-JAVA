@@ -1,6 +1,6 @@
 package jsonic.model.entity;
 
-/** What Camera needs to know about whatever it's following — implemented by Player. */
+/** What Camera needs to know about the player. */
 public interface ICameraTarget {
 
     public float getX();

@@ -2,18 +2,12 @@ package jsonic.view.snapshot;
 
 import jsonic.view.IRenderSnapshot;
 
-/**
- * Snapshot for the pause screen (PauseState).
- *
- * Pause shows the frozen game world below the overlay — so it carries
- * the same data as PlayRenderSnapshot, plus the pause-menu's own state
- * (blink timer, selected option) that PlayRenderSnapshot has no use for.
- */
+/** Snapshot of the pause menu: the frozen level plus the menu state. */
 public final class PauseRenderSnapshot implements IRenderSnapshot {
 
     public final PlayRenderSnapshot gameSnapshot;
-    public final int pauseFrames; // frames since pausing — drives the "PAUSA" blink
-    public final int selectedOption; // see PauseState's OPTION_* constants
+    public final int pauseFrames; // for the blinking "PAUSA"
+    public final int selectedOption; // PauseState.OPTION_*
 
     public PauseRenderSnapshot(PlayRenderSnapshot gameSnapshot, int pauseFrames, int selectedOption) {
         this.gameSnapshot = gameSnapshot;

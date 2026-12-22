@@ -8,10 +8,7 @@ import jsonic.model.physics.IPhysicsWorld.SensorResult;
 import jsonic.model.tile.TileID;
 import jsonic.utils.GameConstants;
 
-/**
- * Player physics: quadrant-based ground/air movement per the Sonic Physics Guide.
- * View-agnostic; only maintains position, velocity and angle state.
- */
+/** Player physics, following the Sonic Physics Guide (SPG): ground speed, ground angle and four gravity quadrants. */
 public class Player extends Entity implements ICameraTarget, ICollector {
 
     private final IPhysicsWorld world;
@@ -20,89 +17,83 @@ public class Player extends Entity implements ICameraTarget, ICollector {
     private final int spawnCol;
     private final int spawnRow;
 
-    private static final float SCALE_FACTOR = GameConstants.SCALE;
+    private static final int SCALE = GameConstants.SCALE;
 
-    // bounding box radii (SPG:Characters) - centered on (x,y), see tesina "Hitbox e raggi"
-    private final int BASE_RADIUS_X = 9 * (int) SCALE_FACTOR;
-    private final int BASE_RADIUS_Y = 19 * (int) SCALE_FACTOR;
-    private final int ROLL_RADIUS_X = 7 * (int) SCALE_FACTOR;
-    private final int ROLL_RADIUS_Y = 14 * (int) SCALE_FACTOR;
+    // radii from the centre (SPG: Characters)
+    private static final int BASE_RADIUS_X = 9 * SCALE;
+    private static final int BASE_RADIUS_Y = 19 * SCALE;
+    private static final int ROLL_RADIUS_X = 7 * SCALE;
+    private static final int ROLL_RADIUS_Y = 14 * SCALE;
 
-    // hitbox for item/enemy collisions - smaller than the radii above, more forgiving on contact
-    private final int HITBOX_RADIUS_X = 8 * (int) SCALE_FACTOR;
-    private final int HITBOX_RADIUS_Y = 16 * (int) SCALE_FACTOR;
+    // hitbox for items and enemies, smaller than the radii above
+    private static final int HITBOX_RADIUS_X = 8 * SCALE;
+    private static final int HITBOX_RADIUS_Y = 16 * SCALE;
 
-    private final int PUSH_RADIUS = 10 * (int) SCALE_FACTOR;
+    private static final int PUSH_RADIUS = 10 * SCALE;
 
-    // current radius pair (BASE_ or ROLL_) for whichever pose is active - drives both the
-    // physical hitbox and, added to (x,y), the ground sensor tip position (footSensor())
+    // radii of the current pose (standing or curled)
     private int currentRadiusX = BASE_RADIUS_X;
     private int currentRadiusY = BASE_RADIUS_Y;
 
-    // distance in from the head/feet edges for the two checkGroundObstacle() probes
-    private final int WALL_PROBE_INSET = 6 * (int) SCALE_FACTOR;
+    // the two obstacle probes sit this far in from the head and the feet
+    private static final int WALL_PROBE_INSET = 6 * SCALE;
 
-    // search height for checkObstacleAt() to tell a normal step from a real wall
-    private final int WALL_TOP_SEARCH = 8 * GameConstants.TILE_SIZE;
+    // how high checkObstacleAt() looks for the top of a column
+    private static final int WALL_TOP_SEARCH = 8 * GameConstants.TILE_SIZE;
 
-    // ground sensor extension (uphill/downhill reach)
-    private final int SENSOR_LOOK_UP = 8 * (int) SCALE_FACTOR;
-    private final int SENSOR_LOOK_DOWN = GameConstants.TILE_SIZE; // a 22.5° slope's surface can vary across nearly a full tile within one column pair
+    // ground sensor reach above and below the feet
+    private static final int SENSOR_LOOK_UP = 8 * SCALE;
+    private static final int SENSOR_LOOK_DOWN = GameConstants.TILE_SIZE; // a 22.5° slope can change height by almost a tile
 
-    // fixed-point (value/256) constants, from SPG:Forces
-    private final float GRAVITY = (56f / 256f) * SCALE_FACTOR;
-    private final float HURT_GRAVITY = (48f / 256f) * SCALE_FACTOR; // SPG:Getting_Hit, applied instead of GRAVITY while hitStun
-    private final float JUMP_STRENGTH = -(6f + (128f / 256f)) * SCALE_FACTOR;
-    private final float SHORT_JUMP_CUT = -4.0f * SCALE_FACTOR;
-    private final float MAX_SPEED = 6.0f * SCALE_FACTOR;
-    // shared with PlayerRenderer (getFastRunThreshold()): same cutoff decides both when the skid
-    // pose kicks in here and when the run sprite switches to the legs-spinning fast-run sprite
-    private final float FAST_RUN_THRESHOLD = MAX_SPEED * 0.8f;
-    private final float ABS_MAX_SPEED = 16.0f * SCALE_FACTOR;
-    private final float ACCELERATION = (12f / 256f) * SCALE_FACTOR;
-    private final float DECELERATION = (128f / 256f) * SCALE_FACTOR;
-    private final float FRICTION = (12f / 256f) * SCALE_FACTOR;
-    private final float ROLL_FRICTION = (6f / 256f) * SCALE_FACTOR;
-    private final float ROLL_BRAKE = (32f / 256f) * SCALE_FACTOR;
-    private final float AIR_ACCELERATION = (24f / 256f) * SCALE_FACTOR;
+    // SPG values are in 1/256 of a pixel (SPG: Forces)
+    private static final float GRAVITY = (56f / 256f) * SCALE;
+    private static final float HURT_GRAVITY = (48f / 256f) * SCALE; // used while hitStun
+    private static final float JUMP_STRENGTH = -(6f + (128f / 256f)) * SCALE;
+    private static final float SHORT_JUMP_CUT = -4.0f * SCALE;
+    private static final float MAX_SPEED = 6.0f * SCALE;
+    private static final float FAST_RUN_THRESHOLD = MAX_SPEED * 0.8f; // skid pose and fast run sprite
+    private static final float ABS_MAX_SPEED = 16.0f * SCALE;
+    private static final float ACCELERATION = (12f / 256f) * SCALE;
+    private static final float DECELERATION = (128f / 256f) * SCALE;
+    private static final float FRICTION = (12f / 256f) * SCALE;
+    private static final float ROLL_FRICTION = (6f / 256f) * SCALE;
+    private static final float ROLL_BRAKE = (32f / 256f) * SCALE;
+    private static final float AIR_ACCELERATION = (24f / 256f) * SCALE;
 
-    private final float SLOPE_GRAVITY = (32f / 256f) * SCALE_FACTOR;
-    private final float SLOPE_ROLL_UP = (20f / 256f) * SCALE_FACTOR;
-    private final float SLOPE_ROLL_DOWN = (80f / 256f) * SCALE_FACTOR;
+    private static final float SLOPE_GRAVITY = (32f / 256f) * SCALE;
+    private static final float SLOPE_ROLL_UP = (20f / 256f) * SCALE;
+    private static final float SLOPE_ROLL_DOWN = (80f / 256f) * SCALE;
 
-    private final float FALL_THRESHOLD = 2.5f * SCALE_FACTOR;
+    private static final float FALL_THRESHOLD = 2.5f * SCALE;
 
-    // hit reaction (SPG:Damage) - reuses the airborne state machine instead of a dedicated state
-    private final float HURT_KNOCKBACK_X = 2.0f * SCALE_FACTOR;
-    private final float HURT_KNOCKBACK_Y = -4.0f * SCALE_FACTOR;
-    private static final int INVULNERABILITY_FRAMES = 120; // 2s @ 60fps
+    // getting hit (SPG: Getting Hit)
+    private static final float HURT_KNOCKBACK_X = 2.0f * SCALE;
+    private static final float HURT_KNOCKBACK_Y = -4.0f * SCALE;
+    private static final int INVULNERABILITY_FRAMES = 120; // 2s
+    private static final float DEATH_LAUNCH_VELOCITY = -7.0f * SCALE;
 
-    // death (SPG:Getting_Hit#Dying): fixed launch velocity, then gravity pulls the body through the level
-    private final float DEATH_LAUNCH_VELOCITY = -7.0f * SCALE_FACTOR;
-
-    // bounceOffEnemy(): fraction of the real jump impulse for the involuntary hop after stomping
-    // a badnik - the SPG has no fixed value for this (its own "Rebounding" section covers a
-    // different case, reversing existing velocity when hitting an object already in motion), so
-    // this is a feel-tuned constant, not a value taken from the guide.
+    // bounce after defeating an enemy, as a fraction of a jump; chosen by playtesting
     private static final float ENEMY_BOUNCE_FACTOR = 0.6f;
 
-    // unscaled logic thresholds
     private static final float MOVING_THRESHOLD = 0.1f;
-    private static final float ROLL_SPEED_THRESHOLD = 1.5f; // start/exit roll (SPG: 128spx)
+    private static final float ROLL_SPEED_THRESHOLD = 1.5f;
     private static final float CROUCH_FRICTION = 0.8f;
     private static final float ANGLE_SNAP_EPSILON = 0.5f;
-    // above this a sensor hit ahead counts as a real wall, not the current surface curving onward
+    // max angle difference for a slope or loop ahead to count as the same surface
     private static final float OBSTACLE_ANGLE_THRESHOLD = 60f;
 
-    // landing angle ranges (SPG:Slope_Physics#Landing)
+    // landing angle ranges (SPG: Slope Physics)
     private static final float LANDING_FLAT_LO = 339f;
     private static final float LANDING_FLAT_HI = 23f;
     private static final float LANDING_SLOPE_LO = 316f;
     private static final float LANDING_SLOPE_HI = 45f;
 
+    // quadrant hysteresis, see stillInQuadrant()
+    private static final float QUADRANT_HYSTERESIS_DEG = 6f;
+
     private float velX = 0f;
     private float velY = 0f;
-    private float gSpeed = 0f; // ground speed, scalar along the surface
+    private float gSpeed = 0f; // speed along the surface
     private float groundAngle = 0f; // 0-360, counter-clockwise
 
     public enum PlayerState {
@@ -113,6 +104,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
     public enum PhysicsMode { FLOOR, RIGHT_WALL, CEILING, LEFT_WALL }
     private PhysicsMode currentGravityMode = PhysicsMode.FLOOR;
 
+    // "down" and "forward" for the current quadrant, see computeModeVectors()
     private int downX, downY;
     private int perpX, perpY;
     private int downSign;
@@ -123,26 +115,22 @@ public class Player extends Entity implements ICameraTarget, ICollector {
     private boolean canJump = true;
     private boolean facingRight = true;
 
-    // renderer-facing flags: don't affect physics, just pick a more specific sprite than RUNNING
+    // only used to pick a sprite
     private boolean skidding = false;
     private boolean pushing = false;
-    private boolean wasSkidding = false; // edge-detects skidding's rising edge so the sfx plays once, not every held frame
+    private boolean wasSkidding = false; // plays the skid sound once
 
-    // true from a hit (takeDamage()) until landing - shorter than the invulnerability window itself,
-    // needed because isInvulnerable() alone can't tell "still flying from the hit" from "landed and
-    // jumping normally, still blinking"
+    // true from a hit until landing; while true the player can't defeat enemies
     private boolean hitStun = false;
 
-    // frames left showing the spring pose (launch()) - fixed window, unlike hitStun above
+    // frames left in the spring pose
     private int bounceTimer = 0;
     private static final int BOUNCE_POSE_FRAMES = 20;
 
-    // true from a spring launch until landing - exempts velY from the variable-jump-height cut
-    // below, which is meant to shorten a player-released jump, not a spring's fixed boost
+    // true from a spring launch until landing, so releasing jump doesn't cut the launch
     private boolean springLaunched = false;
 
-    // true from death (Level.killPlayer()) until respawn/game-over - update() just free-falls the
-    // body while this holds, ignoring input/collision entirely
+    // true while the death fall plays
     private boolean dying = false;
 
     private int idleTimer = 0;
@@ -189,7 +177,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         computeModeVectors();
     }
 
-    // update cycle
+    // update
 
     public void update(InputSnapshot input) {
         if (dying) {
@@ -210,7 +198,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         if (onGround && Math.abs(gSpeed) < MOVING_THRESHOLD && !isMoving) idleTimer++;
         else idleTimer = 0;
 
-        // jump: impulse along the surface normal (SPG:Forces#Jumping)
+        // jump along the surface normal (SPG: Forces)
         if (input.spacePressed && onGround && canJump) {
             float rad = (float) Math.toRadians(groundAngle);
             velX = gSpeed * (float) Math.cos(rad) + JUMP_STRENGTH * (float) Math.sin(rad);
@@ -223,7 +211,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
             soundEmitter.playSound("jump");
         }
 
-        // variable jump height (early release) - not for a spring's fixed boost
+        // variable jump height: releasing the key cuts the jump
         if (!input.spacePressed && !onGround && !springLaunched && velY < SHORT_JUMP_CUT) {
             velY = SHORT_JUMP_CUT;
         }
@@ -246,7 +234,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         }
     }
 
-    // ground physics
+    // ground
 
     private void groundUpdate(InputSnapshot input) {
         computeModeVectors();
@@ -257,12 +245,12 @@ public class Player extends Entity implements ICameraTarget, ICollector {
             if (input.leftPressed || input.rightPressed || input.spacePressed) {
                 currentState = PlayerState.IDLE;
             } else {
-                updateGroundSensors(input);
+                updateGroundSensors(input, true);
                 return;
             }
         }
 
-        // slope factor: not applied in Ceiling mode (SPG:Slope_Physics)
+        // slope factor, not applied on the ceiling (SPG: Slope Physics)
         if (currentGravityMode != PhysicsMode.CEILING) {
             float slope;
             if (currentState == PlayerState.ROLLING) {
@@ -285,17 +273,12 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         checkGroundObstacle();
         updatePushingState(input);
 
-        updateGroundSensors(input);
+        updateGroundSensors(input, true);
 
-        if (isTooSteepToHold(currentGravityMode) && Math.abs(gSpeed) < FALL_THRESHOLD) {
+        // too slow to stay on the ceiling: fall off
+        if (currentGravityMode == PhysicsMode.CEILING && Math.abs(gSpeed) < FALL_THRESHOLD) {
             detachToAir();
         }
-    }
-
-    // true only for CEILING - slope gravity alone can't dislodge a slow player there like it does
-    // on a wall (RIGHT_WALL/LEFT_WALL already decelerate and reverse gSpeed on their own)
-    private static boolean isTooSteepToHold(PhysicsMode mode) {
-        return mode == PhysicsMode.CEILING;
     }
 
     private void applyGroundInput(InputSnapshot input) {
@@ -342,7 +325,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         wasSkidding = skidding;
     }
 
-    // ground sensors (a/b)
+    // ground sensors
 
     private void computeModeVectors() {
         switch (currentGravityMode) {
@@ -358,31 +341,22 @@ public class Player extends Entity implements ICameraTarget, ICollector {
     private SensorResult footSensor(int perpOffset) {
         int tipX = Math.round(x) + downX * currentRadiusY + perpX * perpOffset;
         int tipY = Math.round(y) + downY * currentRadiusY + perpY * perpOffset;
-        // same tunneling fix as checkAirToGroundCollisions/checkCeilingBonk: a fast run into a
-        // surface that curves back toward the player (e.g. entering a loop) can outrun the fixed
-        // window in a single frame and pass through it, so grow the reach by this frame's travel
+        // reach grows with speed, or a fast run into a curve can pass through it in one frame
         int lookUp = SENSOR_LOOK_UP + Math.round(Math.abs(gSpeed));
         return world.castSensor(tipX, tipY, downDir, lookUp, SENSOR_LOOK_DOWN);
     }
 
-    private void updateGroundSensors(InputSnapshot input) {
-        updateGroundSensors(input, true);
-    }
-
-    // allowResnap: one retry right after a quadrant change (e.g. FLOOR -> RIGHT_WALL), since the
-    // foot sensors were placed with the old mode's axes and can both miss the new surface on a
-    // curve. If even the retry finds nothing, treat it as a real launch, not a ledge.
+    // allowResnap: after a quadrant change the sensors are cast again with the new directions,
+    // because on a curve the old ones can miss the surface
     private void updateGroundSensors(InputSnapshot input, boolean allowResnap) {
         computeModeVectors();
         PhysicsMode modeBefore = currentGravityMode;
 
-        // sensor offset follows the current width radius (matches SPG: standing 9, rolling 7)
         SensorResult a = footSensor(-currentRadiusX);
         SensorResult b = footSensor(+currentRadiusX);
 
         if (!a.found && !b.found) {
-            // a failed resnap means the new axes just don't apply here (e.g. launched off a steep
-            // ramp) - keep the first pass's result instead of detaching over it
+            // a failed resnap keeps the first result instead of detaching
             if (!allowResnap) return;
             detachToAir();
             return;
@@ -397,7 +371,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
             if (!b.found && facingRight) { currentState = PlayerState.BALANCE; groundAngle = 0f; return; }
         }
 
-        SurfacePick pick = pickSurface(a, b, downSign);
+        SensorResult pick = pickSurface(a, b, downSign);
 
         if (axisVertical) y = pick.surface - downSign * currentRadiusY;
         else x = pick.surface - downSign * currentRadiusY;
@@ -412,17 +386,13 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         }
     }
 
-    // Widens the current quadrant's range by this many degrees before giving up on it, so a
-    // stall-and-reverse right at a 45°/135°/225°/315° boundary doesn't flip PhysicsMode back and
-    // forth every frame from a couple degrees of angle wobble. Landing still snaps to the plain,
-    // unwidened quadrant - this only matters for the continuous per-frame case below.
-    private static final float QUADRANT_HYSTERESIS_DEG = 6f;
-
     private void updateMode() {
         if (stillInQuadrant(groundAngle, currentGravityMode)) return;
         currentGravityMode = modeForAngle(groundAngle);
     }
 
+    // the current quadrant is kept until the angle is 6° past its border, so the
+    // mode doesn't flip every frame when the player stops right on a border
     private static boolean stillInQuadrant(float angle, PhysicsMode mode) {
         float a = ((angle % 360f) + 360f) % 360f;
         float h = QUADRANT_HYSTERESIS_DEG;
@@ -447,16 +417,15 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         currentState = PlayerState.JUMPING;
     }
 
-    // air physics
+    // air
 
     private void airUpdate(InputSnapshot input) {
-        // both are ground-only poses; stop showing a stale value from the last grounded frame
         skidding = false;
         pushing = false;
 
         velY += hitStun ? HURT_GRAVITY : GRAVITY;
 
-        // air acceleration only pushes velX toward MAX_SPEED; momentum beyond it is preserved (SPG:Forces#Midair)
+        // air acceleration stops at MAX_SPEED but doesn't reduce a higher speed (SPG: Forces)
         if (input.leftPressed) {
             facingRight = false;
             if (velX > -MAX_SPEED) {
@@ -474,9 +443,8 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         x += velX;
         y += velY;
 
-        // landing takes priority: checkWalls() has no step-vs-wall tolerance, so on the same
-        // frame as a landing it could zero velX for a normal ledge, which the landing would
-        // then reuse as gSpeed
+        // landing first: checkWalls() can't tell a step from a wall and would zero velX,
+        // which the landing uses as ground speed
         checkAirToGroundCollisions();
         if (!onGround) {
             checkWalls();
@@ -489,21 +457,19 @@ public class Player extends Entity implements ICameraTarget, ICollector {
 
         int cx = Math.round(x), cy = Math.round(y);
         int tipY = cy + currentRadiusY;
-        // grow the look-back by this frame's fall distance, or a fast enough fall tunnels through
-        // a surface that ended up further back than the fixed SENSOR_LOOK_UP window reaches
+        // reach grows with the fall speed, or a fast fall can pass through the ground
         int lookBack = SENSOR_LOOK_UP + Math.round(Math.abs(velY));
         SensorResult a = world.castSensor(cx - currentRadiusX, tipY, SensorDirection.DOWN, lookBack, SENSOR_LOOK_DOWN);
         SensorResult b = world.castSensor(cx + currentRadiusX, tipY, SensorDirection.DOWN, lookBack, SENSOR_LOOK_DOWN);
 
         if (!a.found && !b.found) return;
 
-        SurfacePick pick = pickSurface(a, b, +1); // cast is always DOWN here
+        SensorResult pick = pickSurface(a, b, +1);
 
         float feetY = y + currentRadiusY;
         if (feetY < pick.surface) return; // not landed yet
 
-        // air-to-ground speed conversion (SPG:Slope_Physics#Landing), computed before committing
-        // so a too-slow graze can be rejected below instead of re-detaching next frame
+        // landing speed depends on the surface angle (SPG: Slope Physics)
         float rad = (float) Math.toRadians(pick.angle);
         float landingGSpeed;
         if (inAngleRange(pick.angle, LANDING_FLAT_LO, LANDING_FLAT_HI)) {
@@ -516,10 +482,11 @@ public class Player extends Entity implements ICameraTarget, ICollector {
                 landingGSpeed = velY * -sinSign;
             }
         }
-        if (isTooSteepToHold(modeForAngle(pick.angle)) && Math.abs(landingGSpeed) < FALL_THRESHOLD) return;
+        // too slow to stick to a ceiling
+        if (modeForAngle(pick.angle) == PhysicsMode.CEILING && Math.abs(landingGSpeed) < FALL_THRESHOLD) return;
 
         onGround = true;
-        hitStun = false; // knockback arc (see takeDamage()) ends the instant it lands
+        hitStun = false;
         springLaunched = false;
 
         debugSensorLeftY = a.found ? a.surface : TileID.NO_SURFACE;
@@ -529,8 +496,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         currentGravityMode = modeForAngle(pick.angle);
         gSpeed = landingGSpeed;
 
-        // re-derive the radius for the landed state before placing y, or a compact-to-standing
-        // transition leaves the foot line reading as sunk into the ground for one frame
+        // standing radius before placing y, or the feet end up inside the ground
         currentState = (Math.abs(gSpeed) > MOVING_THRESHOLD) ? PlayerState.RUNNING : PlayerState.IDLE;
         updatePhysicsGeometry();
         y = pick.surface - currentRadiusY;
@@ -540,7 +506,6 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         if (velY >= 0) return;
         int cx = Math.round(x);
         int headY = Math.round(y) - currentRadiusY;
-        // same tunneling fix as checkAirToGroundCollisions, for a fast jump into a thin ceiling
         int lookBack = SENSOR_LOOK_UP + Math.round(Math.abs(velY));
         SensorResult c = world.castSensor(cx, headY, SensorDirection.UP, lookBack, SENSOR_LOOK_DOWN);
         if (c.found && headY <= c.surface) {
@@ -551,10 +516,8 @@ public class Player extends Entity implements ICameraTarget, ICollector {
 
     private void checkWalls() {
         int cx = Math.round(x), cy = Math.round(y);
-        // same tunneling fix as checkAirToGroundCollisions/checkCeilingBonk, for a fast midair dash
         int lookBack = Math.round(Math.abs(velX));
-        // two probes (near head, near feet), or a tall wall goes undetected whenever the centre
-        // alone clears its top during a knockback arc - same reasoning as checkGroundObstacle()
+        // two probes, near the head and near the feet
         int headY = cy - currentRadiusY + WALL_PROBE_INSET;
         int feetY = cy + currentRadiusY - WALL_PROBE_INSET;
         if (velX > 0) {
@@ -574,8 +537,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         }
     }
 
-    // stops the player against a solid obstacle ahead along the current surface - generalizes
-    // checkWalls() (horizontal-only, airborne) to all 4 quadrants
+    // stops the player against an obstacle ahead, in any quadrant
     private void checkGroundObstacle() {
         if (gSpeed == 0f) return;
 
@@ -591,8 +553,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
 
         int cx = Math.round(x), cy = Math.round(y);
 
-        // two probes (feet, head), inset from the true edges so neither lands on the player's own
-        // ground tile and misreads it as a wall
+        // probes near the feet and the head, moved inward so they don't hit the ground we stand on
         int reach = currentRadiusY - WALL_PROBE_INSET;
         int feetX = cx + downX * reach, feetY = cy + downY * reach;
         int headX = cx - downX * reach, headY = cy - downY * reach;
@@ -609,10 +570,8 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         SensorResult r = world.castSensor(tipX, tipY, dir, 0, PUSH_RADIUS + 2);
         if (!r.found || travelSign * r.surface > travelSign * axisPos + PUSH_RADIUS) return false;
 
-        // a block tile (FULL, THREE_FOUR, ...) reports a fixed floor-relative angle no matter which
-        // face was hit, so angle alone can't tell "wall" from "surface continuing". A curve's own
-        // tiles read back as AIR here (Level.loadLoopsFromMap() consumes them into a LoopRegion),
-        // so AIR at the hit point means this came from a loop/arc, not empty space.
+        // slopes and loops: a similar angle means the surface just continues.
+        // Loop tiles are AIR in the map, the circle is a LoopRegion.
         int probeX = horizontal ? r.surface + travelSign : tipX;
         int probeY = horizontal ? tipY : r.surface + travelSign;
         int hitTileID = world.getTileIdAt(probeX, probeY);
@@ -620,9 +579,8 @@ public class Player extends Entity implements ICameraTarget, ICollector {
 
         if (isCurve && angleDiff(r.angle, groundAngle) <= OBSTACLE_ANGLE_THRESHOLD) return false;
 
-        // still not necessarily a wall: find the column's true topmost surface. Within a full
-        // tile of the current foot line it's just more ground (block tiles can differ in height
-        // by up to 3/4 of a tile between themselves); only a surface further above is a wall.
+        // block tiles have angle 0 on every face, so check the height instead:
+        // within a tile of the feet it's a step, higher up it's a wall
         int currentFootAxis = horizontal ? Math.round(y) + downY * currentRadiusY
                                           : Math.round(x) + downX * currentRadiusY;
         int aheadX = horizontal ? r.surface + travelSign * 2 : currentFootAxis;
@@ -636,8 +594,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         return true;
     }
 
-    // "pushing" pose: grounded, essentially stopped, holding the key into a wall ahead - a separate
-    // check from checkGroundObstacle() since that one only fires the frame gSpeed reaches zero
+    // pushing pose: stopped on the floor, holding a direction into a wall
     private void updatePushingState(InputSnapshot input) {
         pushing = false;
         if (currentGravityMode != PhysicsMode.FLOOR || Math.abs(gSpeed) > MOVING_THRESHOLD) return;
@@ -653,7 +610,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         pushing = r.found && sign * r.surface <= sign * cx + PUSH_RADIUS + 2;
     }
 
-    // state machine & geometry
+    // state
 
     private void updatePhysicsGeometry() {
         boolean isCompact = (currentState == PlayerState.ROLLING
@@ -669,10 +626,9 @@ public class Player extends Entity implements ICameraTarget, ICollector {
             }
 
             if (input.downPressed) {
-                if (Math.abs(gSpeed) > ROLL_SPEED_THRESHOLD && currentState != PlayerState.ROLLING)
-                    currentState = PlayerState.ROLLING;
-                else if (Math.abs(gSpeed) <= ROLL_SPEED_THRESHOLD && currentState != PlayerState.ROLLING)
-                    currentState = PlayerState.CROUCHING;
+                if (currentState != PlayerState.ROLLING) {
+                    currentState = (Math.abs(gSpeed) > ROLL_SPEED_THRESHOLD) ? PlayerState.ROLLING : PlayerState.CROUCHING;
+                }
             } else if (input.upPressed && Math.abs(gSpeed) < MOVING_THRESHOLD
                     && currentState != PlayerState.ROLLING) {
                 currentState = PlayerState.LOOKING_UP;
@@ -689,20 +645,11 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         }
     }
 
-    /** Result of choosing between two ground sensors: winning surface + resolved angle. */
-    private static final class SurfacePick {
-        final int surface;
-        final float angle;
-        SurfacePick(int surface, float angle) { this.surface = surface; this.angle = angle; }
-    }
-
-    // picks the sensor hit first along downSign and uses only its angle - averaging both (as SPG
-    // describes) would blend a wrong angle across the player's whole straddle over a tile boundary
-    private SurfacePick pickSurface(SensorResult a, SensorResult b, int downSign) {
-        SensorResult winner = (a.found && b.found)
-            ? (downSign * a.surface <= downSign * b.surface ? a : b)
-            : (a.found ? a : b);
-        return new SurfacePick(winner.surface, winner.angle);
+    // takes the sensor that hits first and uses only its angle; averaging the two would
+    // give a wrong angle when the player stands across two different tiles
+    private SensorResult pickSurface(SensorResult a, SensorResult b, int downSign) {
+        if (a.found && b.found) return (downSign * a.surface <= downSign * b.surface) ? a : b;
+        return a.found ? a : b;
     }
 
     /** True if angle is within [lo, hi], wrapping through 0/360 when lo > hi. */
@@ -710,18 +657,17 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         return (lo <= hi) ? (angle >= lo && angle <= hi) : (angle >= lo || angle <= hi);
     }
 
-    /** Smallest angular distance between two 0-360 angles (0-180). */
+    /** Smallest distance between two angles, 0-180. */
     private static float angleDiff(float a, float b) {
         float d = Math.abs(a - b) % 360f;
         return d > 180f ? 360f - d : d;
     }
 
-    // damage (SPG:Damage)
+    // damage (SPG: Getting Hit)
 
-    // reaction to a hazard/enemy hit, ignored while invulnerable. rings > 0: lose them + brief
-    // invulnerability + knockback (an involuntary jump). rings == 0: die.
+    // with rings: lose them, knockback and a short invulnerability; without rings: die
     @Override
-    public void takeDamage(int amount) {
+    public void takeDamage() {
         if (invulnerableTimer > 0) return;
 
         if (world.getRingCount() > 0) {
@@ -745,13 +691,11 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         }
     }
 
-    public boolean isInvulnerable() { return invulnerableTimer > 0; }
     public boolean isHitStun() { return hitStun; }
 
     @Override public void reachGoal() { world.reachGoal(); }
 
-    // spring launch: overrides velY outright and forces the player airborne, whatever it was
-    // doing. Also zeroes velX - a vertical spring launches straight up, not into a sideways arc.
+    // spring: straight up, whatever the player was doing
     @Override
     public void launch(float velocityY) {
         velY = velocityY;
@@ -766,10 +710,12 @@ public class Player extends Entity implements ICameraTarget, ICollector {
 
     public boolean isBounced() { return bounceTimer > 0; }
 
-    public float getVelocityY() { return velY; }
+    @Override public float getVelocityY() { return velY; }
 
-    /** Smaller involuntary jump than a real one, launched along the surface normal when grounded (not screen-up, or it could push into a wall/ceiling inside a loop). */
-    public void bounceOffEnemy() {
+    // small jump after defeating an enemy or touching a spike; on the ground it
+    // follows the surface normal, so inside a loop it doesn't push into the wall
+    @Override
+    public void bounce() {
         float bounceStrength = JUMP_STRENGTH * ENEMY_BOUNCE_FACTOR;
         if (onGround) {
             float rad = (float) Math.toRadians(groundAngle);
@@ -782,22 +728,14 @@ public class Player extends Entity implements ICameraTarget, ICollector {
         currentState = PlayerState.JUMPING;
     }
 
-    /** ICollector's unconditional bump - same small involuntary jump as bounceOffEnemy(). */
-    @Override
-    public void bounce() {
-        bounceOffEnemy();
-    }
-
-    // switches the player into its death fall, called once by Level.killPlayer() - launches
-    // upward like a jump, then leaves gravity to bring it back down (see the `dying` field)
+    // death fall: a jump upward, then gravity takes the body off screen
     public void startDeathPose() {
         dying = true;
-        onGround = false; // PlayerRenderer's landing-smoother only eases while grounded - leaving
-                           // this true would fight the death fall and pin the sprite near deathStartY
+        onGround = false; // otherwise PlayerRenderer keeps smoothing y as if on the ground
         velX = 0f;
         velY = DEATH_LAUNCH_VELOCITY;
     }
-    public boolean isDying() { return dying; }
+    @Override public boolean isDying() { return dying; }
 
     // getters
 

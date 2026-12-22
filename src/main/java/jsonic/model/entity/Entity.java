@@ -1,6 +1,6 @@
 package jsonic.model.entity;
 
-/** Base class for anything with a world position; currently only Player extends it. */
+/** Something with a position in the world. */
 public abstract class Entity {
 
     protected float x;
