@@ -221,7 +221,7 @@ L'applicazione \emph{Sonic The Hedgehog Java} soddisfa i seguenti requisiti.
     \item Level design basato su dati: geometria e sfondo grafico di ciascun livello definiti in un file esterno, separato dal codice sorgente dell'applicazione, in modo da poter aggiungere o modificare un livello senza intervenire sul resto del gioco.
     \item \label{req:rings} Raccolta oggetti: anelli posizionabili nel livello, raccoglibili al contatto con il personaggio, con relativo conteggio visualizzato a schermo; il loro possesso funge da protezione contro i danni subiti (si veda il requisito~\ref{req:enemies}), come nel gioco originale.
     \item Gestione degli stati di gioco: macchina a stati finiti che gestisce le transizioni tra menu principale, introduzione d'atto, partita attiva, pausa, game over e livello completato.
-    \item \label{req:debug} Strumenti di debug: modalità di visualizzazione, attivabile con un tasto dedicato durante la partita, che sovrappone alla grafica del livello la sagoma fisica di ogni elemento e mostra alcune informazioni sul personaggio (angolo del terreno, velocità, quadrante corrente). È servita sia durante lo sviluppo, per controllare che mappa logica e mappa grafica coincidano, sia per la presentazione del progetto.
+    \item \label{req:debug} Modalità di debug: attivabile con un tasto durante la partita, mostra la sagoma fisica degli elementi e alcune informazioni sul personaggio. È servita durante lo sviluppo per controllare la fisica.
     \item \label{req:audio} Audio: sottofondo musicale ed effetti sonori legati alle azioni del personaggio (salto, raccolta anelli, danno, sconfitta di un nemico, ...), disattivabili insieme da un'opzione dedicata nel menu di pausa senza interrompere la partita in corso.
     \item \label{req:enemies} Nemici e ostacoli: nemici (\emph{badnik}) con movimenti diversi, ostacoli solidi e piattaforme speciali (ad esempio molle e ponti che si flettono al passaggio del personaggio), che possono infliggere danno o interagire con il personaggio. Se il personaggio viene colpito mentre possiede almeno un anello, perde gli anelli invece di morire (requisito~\ref{req:rings}). Se invece il personaggio tocca un nemico mentre è raggomitolato, cioè in salto o in rotolamento, il nemico viene sconfitto.
     \item \label{req:backgrounds} Sfondi e scenografia: sfondi grafici a più livelli di profondità (\emph{parallax}) associati a ciascun livello, per una resa visiva coerente con l'ambientazione del gioco originale.
@@ -389,7 +389,7 @@ Nei loop il personaggio si trova anche in verticale e a testa in giù. Per esten
   \caption{\texttt{LEFT\_WALL} ($270^\circ$)}
   \label{fig:quad-lwall}
 \end{subfigure}
-\caption{Il personaggio nei quattro quadranti di gravità durante l'attraversamento di un loop con la modalità di debug attiva (hitbox, sensori del terreno, circonferenza analitica del loop e telemetria a schermo).}
+\caption{Il personaggio nei quattro quadranti di gravità durante l'attraversamento di un loop con la modalità di debug attiva.}
 \label{fig:debug-quadranti}
 \end{figure}
 
@@ -543,7 +543,7 @@ Ogni \texttt{State} (Sezione~\ref{se:arch.controller}) costruisce a ogni frame i
 \label{fig:uml-renderers}
 \end{figure}
 
-Il disegno della partita è diviso tra più renderer coordinati da \texttt{LevelRenderer}, ognuno dei quali disegna una parte della scena (Figura~\ref{fig:uml-renderers}). \texttt{TileRenderer} disegna lo sfondo del livello e, in modalità debug, ci sovrappone la sagoma fisica di ogni tile, calcolata con la stessa heightmap usata dalla fisica; in questo modo si vede subito se la grafica corrisponde a quello che ``sente'' il personaggio. \texttt{LoopRenderer} fa lo stesso con le circonferenze dei loop. \texttt{HUDRenderer} disegna anelli, punteggio, vite e tempo usando sprite ritagliati dai fogli del gioco originale invece di un font di sistema, per ottenere lo stesso aspetto dell'HUD originale. Le altre schermate (menu, pausa, game over, livello completato, introduzione dell'atto) hanno ognuna il proprio renderer, scelto da \texttt{GameView} in base al tipo di snapshot.
+Il disegno della partita è diviso tra più renderer coordinati da \texttt{LevelRenderer}, ognuno dei quali disegna una parte della scena (Figura~\ref{fig:uml-renderers}). \texttt{TileRenderer} disegna lo sfondo del livello e, in modalità debug, la sagoma fisica delle tile. \texttt{LoopRenderer} fa lo stesso con i loop. \texttt{HUDRenderer} disegna anelli, punteggio, vite e tempo usando sprite ritagliati dai fogli del gioco originale invece di un font di sistema, per ottenere lo stesso aspetto dell'HUD originale. Le altre schermate (menu, pausa, game over, livello completato, introduzione dell'atto) hanno ognuna il proprio renderer, scelto da \texttt{GameView} in base al tipo di snapshot.
 
 Oltre a scegliere lo sprite in base allo stato del personaggio, \texttt{PlayerRenderer} applica due correzioni solo grafiche, che non modificano la fisica. La prima ruota gradualmente lo sprite verso l'angolo del terreno, arrotondato a multipli di 45° come nel gioco originale~\cite{spg_2024}, invece di farlo scattare subito alla nuova inclinazione. La seconda riduce i piccoli scatti verticali quando il personaggio passa su un gradino, ad esempio tra una tile piena e una alta tre quarti. A ogni frame confronta lo spostamento verticale reale con quello previsto dal movimento lungo la superficie. Se coincidono, come su una rampa o in un loop, non corregge nulla; altrimenti la differenza viene assorbita e poi ridotta a zero nei frame successivi, così il personaggio sembra scivolare sul gradino invece di saltarci sopra.
 
@@ -566,7 +566,7 @@ Le View leggono direttamente gli oggetti \texttt{Item} ed \texttt{Enemy} del Mod
 
 \subsection{Testo e font}\label{se:view.fonts}
 
-Per il testo a schermo usiamo due tecniche diverse. Le scritte che vengono dal gioco originale (i contatori dell'HUD, GAME OVER e TIME OVER, il riepilogo dei risultati) sono sprite ritagliati dai fogli originali, perché il font dell'HUD non ha un equivalente tra i font di sistema. Il testo che nell'originale non esiste (le voci dei menu, il messaggio ``premi invio'' a fine livello, gli indicatori di FPS e posizione in modalità debug) usa invece un font dedicato (\texttt{font.otf}), caricato una sola volta dalla classe \texttt{Fonts}. Per renderlo leggibile sopra lo sfondo, \texttt{Fonts} disegna anche un contorno nero attorno a ogni lettera. Le altre scritte della modalità debug usano un font monospaziato di sistema.
+Per il testo a schermo usiamo due tecniche diverse. Le scritte che vengono dal gioco originale (i contatori dell'HUD, GAME OVER e TIME OVER, il riepilogo dei risultati) sono sprite ritagliati dai fogli originali, perché il font dell'HUD non ha un equivalente tra i font di sistema. Il testo che nell'originale non esiste (le voci dei menu e il messaggio ``premi invio'' a fine livello) usa invece un font dedicato (\texttt{font.otf}), caricato una sola volta dalla classe \texttt{Fonts}. Per renderlo leggibile sopra lo sfondo, \texttt{Fonts} disegna anche un contorno nero attorno a ogni lettera.
 
 \subsection{Audio}\label{se:view.audio}
 
