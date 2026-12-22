@@ -72,7 +72,7 @@ public class Level implements IPhysicsWorld, ISoundEmitter {
     private int score = 0;
     private int timeFrames = 0;
 
-    // scoring as in Sonic 1 (see the tesina for the source)
+    // scoring as in Sonic 1 (Sonic Retro)
     private static final int RING_BONUS_PER_RING = 100; // only at the goal
 
     // enemies defeated without landing: 100, 200, 500, then 1000 up to the 15th, 10000 from the 16th

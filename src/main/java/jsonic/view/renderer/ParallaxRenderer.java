@@ -53,7 +53,7 @@ public class ParallaxRenderer {
             new Layer(load(folder, "sky.png"), 0.05f, 0),
             new Layer(load(folder, "mountains.png"), 0.15f, 96),
             new Layer(load(folder, "hills.png"), 0.40f, 240),
-            // the order of the frames matters, not the file names
+            // not in file name order: in this order the water moves smoothly
             new Layer(
                 new BufferedImage[] {
                     load(folder, "water.png"), load(folder, "water2.png"),

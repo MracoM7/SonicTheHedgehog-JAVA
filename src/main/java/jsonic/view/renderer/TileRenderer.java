@@ -54,7 +54,7 @@ public class TileRenderer {
     private BufferedImage chunkedSource; // the image chunks[] comes from
     private BufferedImage[] chunks;
 
-    /** Draws only the visible part, from the chunks (see the fullscreen problem in the tesina). */
+    /** Draws only the visible part, from the chunks: in fullscreen some graphics cards can't draw the whole image. */
     private void drawBackgroundImage(Graphics2D g2, BufferedImage image, int cameraX, int cameraY) {
         int scale = GameConstants.SCALE;
         BufferedImage[] imgChunks = getChunks(image);

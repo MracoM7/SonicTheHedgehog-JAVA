@@ -43,7 +43,7 @@ public class Player extends Entity implements ICameraTarget, ICollector {
 
     // ground sensor reach above and below the feet
     private static final int SENSOR_LOOK_UP = 8 * SCALE;
-    private static final int SENSOR_LOOK_DOWN = GameConstants.TILE_SIZE; // a 22.5° slope can change height by almost a tile
+    private static final int SENSOR_LOOK_DOWN = GameConstants.TILE_SIZE; // over two tiles a 22.5° slope drops almost one tile
 
     // SPG values are in 1/256 of a pixel (SPG: Forces)
     private static final float GRAVITY = (56f / 256f) * SCALE;
